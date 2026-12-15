@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+import math
 import time
 from typing import Any
 import requests
 
 SEC_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 SEC_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
-SEC_HEADERS = {"User-Agent": "USGrowthScreener/1.0 (personal-research@github.com)"}
+SEC_HEADERS = {"User-Agent": "USGrowthScreener research@us-growth-screener.org"}
+
+VALID_PERIOD_FORMS = {"10-Q", "10-Q/A", "10-K", "10-K/A"}
+VALID_ANNUAL_FORMS = {"10-K", "10-K/A"}
 
 EPS_TAGS = ["EarningsPerShareDiluted", "EarningsPerShareBasic"]
 REV_TAGS = [
@@ -23,6 +27,16 @@ EQUITY_TAGS = [
 ]
 
 
+def _safe_float(val: Any) -> float | None:
+    if val is None:
+        return None
+    try:
+        f = float(val)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) else None
+
+
 def _parse_date(s: str | None) -> date | None:
     if not s:
         return None
@@ -33,15 +47,17 @@ def _parse_date(s: str | None) -> date | None:
 
 
 def compute_yoy_growth(curr: float | None, prev: float | None) -> tuple[float | None, bool]:
-    if curr is None or prev is None:
+    curr_f = _safe_float(curr)
+    prev_f = _safe_float(prev)
+    if curr_f is None or prev_f is None:
         return None, False
-    if abs(prev) < 0.01:
+    if abs(prev_f) < 0.01:
         return None, False
-    if prev < 0 and curr > 0:
-        return round(((curr - prev) / abs(prev)) * 100.0, 2), True
-    if prev < 0:
-        return round(((curr - prev) / abs(prev)) * 100.0, 2), False
-    return round(((curr - prev) / prev) * 100.0, 2), False
+    if prev_f < 0 and curr_f > 0:
+        return round(((curr_f - prev_f) / abs(prev_f)) * 100.0, 2), True
+    if prev_f < 0:
+        return None, False
+    return round(((curr_f - prev_f) / prev_f) * 100.0, 2), False
 
 
 def _collect_period_facts(
@@ -66,17 +82,19 @@ def _collect_period_facts(
             chosen_list = next(iter(units.values()))
 
         for item in chosen_list:
+            form = str(item.get("form", "")).strip().upper()
+            if form not in VALID_PERIOD_FORMS:
+                continue
             start_s = item.get("start")
             end_s = item.get("end")
-            val = item.get("val")
-            if start_s is None or end_s is None or val is None:
+            val_f = _safe_float(item.get("val"))
+            if start_s is None or end_s is None or val_f is None:
                 continue
             start_dt = _parse_date(start_s)
             end_dt = _parse_date(end_s)
             if not start_dt or not end_dt:
                 continue
             days = (end_dt - start_dt).days
-            form = str(item.get("form", ""))
             filed = str(item.get("filed", ""))
             key = (start_s[:10], end_s[:10])
             rec = {
@@ -84,7 +102,7 @@ def _collect_period_facts(
                 "end": end_s[:10],
                 "start_dt": start_dt,
                 "end_dt": end_dt,
-                "val": float(val),
+                "val": val_f,
                 "form": form,
                 "filed": filed,
                 "prio": prio,
@@ -94,7 +112,7 @@ def _collect_period_facts(
                 bucket = q_entries
             elif 250 <= days <= 290:
                 bucket = ytd9_entries
-            elif 345 <= days <= 385:
+            elif 345 <= days <= 385 and form in VALID_ANNUAL_FORMS:
                 bucket = fy_entries
             else:
                 continue
@@ -130,8 +148,7 @@ def _collect_period_facts(
             and 70 <= (fy_rec["end_dt"] - y["end_dt"]).days <= 115
         ]
         if matching_ytd:
-            matching_ytd.sort(key=lambda r: (r["prio"], r["filed"]))
-            ytd = matching_ytd[0]
+            ytd = max(matching_ytd, key=lambda r: (-r["prio"], r["filed"]))
             q4_val = fy_rec["val"] - ytd["val"]
             q_by_end[fy_end] = {
                 "start": ytd["end"],
@@ -191,11 +208,14 @@ def _extract_latest_equity(us_gaap: dict[str, Any]) -> float | None:
             continue
         usd_list = node["units"].get("USD") or []
         for item in usd_list:
-            end_dt = _parse_date(item.get("end"))
-            val = item.get("val")
-            if end_dt is None or val is None:
+            form = str(item.get("form", "")).strip().upper()
+            if form not in VALID_PERIOD_FORMS:
                 continue
-            candidates.append((end_dt, -prio, str(item.get("filed", "")), float(val)))
+            end_dt = _parse_date(item.get("end"))
+            val_f = _safe_float(item.get("val"))
+            if end_dt is None or val_f is None:
+                continue
+            candidates.append((end_dt, -prio, str(item.get("filed", "")), val_f))
     if not candidates:
         return None
     candidates.sort(reverse=True)
@@ -253,7 +273,7 @@ def extract_sec_fundamentals(companyfacts: dict[str, Any]) -> dict[str, Any]:
 
     eps_accel = len(eps_yoys) == 3 and eps_yoys[0] > eps_yoys[1] > eps_yoys[2] and eps_yoys[0] > 0
     sales_accel = len(rev_yoys) == 3 and rev_yoys[0] > rev_yoys[1] > rev_yoys[2] and rev_yoys[0] > 0
-    margin_exp = len(margins) == 3 and margins[0] > margins[1] > margins[2]
+    margin_exp = len(margins) == 3 and margins[0] > margins[1] > margins[2] and margins[0] > 0
     code_33 = bool(eps_accel and sales_accel and margin_exp)
 
     # Annual EPS growth & consistency
@@ -334,15 +354,9 @@ def _extract_yf_quarterly_fallback(yf_quarterly: Any) -> list[dict[str, Any]]:
 
     out: list[dict[str, Any]] = []
     for col in cols[:8]:
-        rev = float(yf_quarterly.loc[rev_key, col]) if rev_key is not None else None
-        ni = float(yf_quarterly.loc[ni_key, col]) if ni_key is not None else None
-        eps = float(yf_quarterly.loc[eps_key, col]) if eps_key is not None else None
-        if rev is not None and rev != rev:
-            rev = None
-        if ni is not None and ni != ni:
-            ni = None
-        if eps is not None and eps != eps:
-            eps = None
+        rev = _safe_float(yf_quarterly.loc[rev_key, col]) if rev_key is not None else None
+        ni = _safe_float(yf_quarterly.loc[ni_key, col]) if ni_key is not None else None
+        eps = _safe_float(yf_quarterly.loc[eps_key, col]) if eps_key is not None else None
         margin = round((ni / rev) * 100.0, 2) if (ni is not None and rev is not None and rev > 0) else None
         p_str = col.strftime("%Y-%m-%d") if hasattr(col, "strftime") else str(col)[:10]
         out.append(
@@ -364,7 +378,8 @@ def _extract_yf_quarterly_fallback(yf_quarterly: Any) -> list[dict[str, Any]]:
 def merge_yfinance_supplement(
     sec_data: dict[str, Any] | None, yf_info: dict[str, Any], yf_quarterly: Any | None = None
 ) -> dict[str, Any]:
-    base = dict(sec_data) if sec_data else {
+    has_sec = sec_data is not None
+    base = dict(sec_data) if has_sec else {
         "quarters": [],
         "annual_eps": [],
         "code_33": False,
@@ -382,26 +397,31 @@ def merge_yfinance_supplement(
 
     if not base["quarters"] and yf_quarterly is not None:
         base["quarters"] = _extract_yf_quarterly_fallback(yf_quarterly)
-        if base["quarters"]:
+        if base["quarters"] and not has_sec:
             base["fundamental_source"] = "Yahoo Finance"
             base["as_of_period"] = base["quarters"][0]["period_end"]
 
-    if base.get("latest_q_eps_yoy") is None and yf_info.get("earningsQuarterlyGrowth") is not None:
-        base["latest_q_eps_yoy"] = round(float(yf_info["earningsQuarterlyGrowth"]) * 100.0, 2)
-    if base.get("latest_q_sales_yoy") is None and yf_info.get("revenueGrowth") is not None:
-        base["latest_q_sales_yoy"] = round(float(yf_info["revenueGrowth"]) * 100.0, 2)
-    if base.get("roe_pct") is None and yf_info.get("returnOnEquity") is not None:
-        base["roe_pct"] = round(float(yf_info["returnOnEquity"]) * 100.0, 2)
+    # Backfill growth/ROE from Yahoo ONLY when SEC EDGAR data was unavailable (ADR / missing CIK)
+    if not has_sec:
+        yf_eps = _safe_float(yf_info.get("earningsQuarterlyGrowth"))
+        yf_rev = _safe_float(yf_info.get("revenueGrowth"))
+        yf_roe = _safe_float(yf_info.get("returnOnEquity"))
+        if base.get("latest_q_eps_yoy") is None and yf_eps is not None:
+            base["latest_q_eps_yoy"] = round(yf_eps * 100.0, 2)
+        if base.get("latest_q_sales_yoy") is None and yf_rev is not None:
+            base["latest_q_sales_yoy"] = round(yf_rev * 100.0, 2)
+        if base.get("roe_pct") is None and yf_roe is not None:
+            base["roe_pct"] = round(yf_roe * 100.0, 2)
 
-    inst = yf_info.get("heldPercentInstitutions")
-    inst_pct = round(float(inst) * 100.0, 2) if inst is not None else None
+    inst = _safe_float(yf_info.get("heldPercentInstitutions"))
+    inst_pct = round(inst * 100.0, 2) if inst is not None else None
 
     base.update(
         {
             "sector": yf_info.get("sector"),
             "industry": yf_info.get("industry"),
-            "market_cap": float(yf_info["marketCap"]) if yf_info.get("marketCap") is not None else None,
-            "float_shares": float(yf_info["floatShares"]) if yf_info.get("floatShares") is not None else None,
+            "market_cap": _safe_float(yf_info.get("marketCap")),
+            "float_shares": _safe_float(yf_info.get("floatShares")),
             "inst_ownership_pct": inst_pct,
             "days_to_earnings": _extract_days_to_earnings(yf_info),
         }
@@ -433,14 +453,15 @@ def fetch_company_fundamentals(
     cik_map: dict[str, str],
     session: Any | None = None,
     yf_ticker_obj: Any | None = None,
+    rate_limit_s: float = 0.13,
 ) -> dict[str, Any]:
     sess = session or requests.Session()
     sec_data: dict[str, Any] | None = None
     cik = cik_map.get(ticker.upper())
     if cik:
         try:
-            if session is None:
-                time.sleep(0.13)
+            if isinstance(sess, requests.Session) and rate_limit_s > 0:
+                time.sleep(rate_limit_s)
             resp = sess.get(SEC_FACTS_URL.format(cik=cik), headers=SEC_HEADERS, timeout=20)
             if resp.status_code == 200:
                 sec_data = extract_sec_fundamentals(resp.json())
@@ -458,6 +479,10 @@ def fetch_company_fundamentals(
         if not sec_data or not sec_data.get("quarters"):
             yf_q = getattr(yf_ticker_obj, "quarterly_income_stmt", None)
     except Exception:
-        pass
+        yf_info = {}
+        yf_q = None
 
-    return merge_yfinance_supplement(sec_data, yf_info, yf_q)
+    try:
+        return merge_yfinance_supplement(sec_data, yf_info, yf_q)
+    except Exception:
+        return merge_yfinance_supplement(sec_data, {}, None)

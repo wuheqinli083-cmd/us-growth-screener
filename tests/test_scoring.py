@@ -125,3 +125,25 @@ def test_missing_fundamentals_graceful_stage2_only():
     o = score_oneil_canslim(tech, _tt_pass(), fund, None)
     rec = classify_stock_recommendation(m, o, fund)
     assert rec["badge"] == "Stage 2 Only"
+
+
+def test_zero_up_down_volume_does_not_default_to_one():
+    tech = _base_tech(rs=85, up_down=0.0, atr_r=1.0, vol_dry=1.0)
+    fund = {
+        "code_33": False,
+        "eps_accelerating_3q": False,
+        "sales_accelerating_3q": False,
+        "margin_expanding_3q": False,
+        "latest_q_eps_yoy": None,
+        "latest_q_sales_yoy": None,
+        "annual_eps_3yr_cagr": None,
+        "annual_eps_consistent_3yr": False,
+        "roe_pct": None,
+        "market_cap": None,
+        "float_shares": None,
+        "inst_ownership_pct": None,
+        "days_to_earnings": None,
+    }
+    o = score_oneil_canslim(tech, _tt_pass(), fund, None)
+    assert o["letters"]["S"]["pts"] == 0
+

@@ -54,3 +54,18 @@ def test_fetch_deduplicates_across_directories():
 
     universe = fetch_us_common_universe(session=FakeSession())
     assert [x["ticker"] for x in universe] == ["NVDA", "BABA", "BRK-B", "PLTR"]
+
+
+def test_keeps_preferred_bank_and_drops_short_warrants():
+    nasdaq = parse_nasdaq_listed(
+        "Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|NextShares\n"
+        "PFBC|Preferred Bank - Common Stock|Q|N|N|100|N|N\n"
+    )
+    other = parse_other_listed(
+        "ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size|Test Issue|NASDAQ Symbol\n"
+        "F.W|Ford Motor Company Wt|N|F.W|N|100|N|F.W\n"
+        "ABC.WS|Example Corp Wt|N|ABC.WS|N|100|N|ABC.WS\n"
+    )
+    assert [x["ticker"] for x in nasdaq] == ["PFBC"]
+    assert other == []
+

@@ -1,12 +1,13 @@
 from screener.fundamentals import (
+    SEC_HEADERS,
     compute_yoy_growth,
     extract_sec_fundamentals,
     merge_yfinance_supplement,
 )
 
 
-def _fact(start, end, val, form="10-Q", fy=2026):
-    return {"start": start, "end": end, "val": val, "form": form, "fy": fy}
+def _fact(start, end, val, form="10-Q", fy=2026, filed="2026-03-01"):
+    return {"start": start, "end": end, "val": val, "form": form, "fy": fy, "filed": filed}
 
 
 def test_derives_q4_and_ignores_9m_ytd():
@@ -119,3 +120,117 @@ def test_merge_yfinance_adr_fallback():
     assert merged["sector"] == "Technology"
     assert round(merged["inst_ownership_pct"], 1) == 68.0
     assert merged["quarters"] == []
+
+
+def test_sec_user_agent_header_format():
+    ua = SEC_HEADERS["User-Agent"]
+    assert "@" in ua and "(" not in ua and "/" not in ua
+
+
+def test_ignores_def14a_proxy_filings():
+    facts = {
+        "facts": {
+            "us-gaap": {
+                "Revenues": {
+                    "units": {
+                        "USD": [
+                            _fact("2025-01-01", "2025-09-30", 300.0, "10-Q", filed="2025-11-01"),
+                            _fact("2025-01-01", "2025-12-31", 450.0, "10-K", filed="2026-02-17"),
+                        ]
+                    }
+                },
+                "NetIncomeLoss": {
+                    "units": {
+                        "USD": [
+                            _fact("2025-01-01", "2025-09-30", 35.0, "10-Q", filed="2025-11-01"),
+                            _fact("2025-01-01", "2025-12-31", 57.5, "10-K", filed="2026-02-17"),
+                            _fact("2025-01-01", "2025-12-31", 0.057, "DEF 14A", filed="2026-04-16"),
+                        ]
+                    }
+                },
+                "StockholdersEquity": {
+                    "units": {"USD": [{"end": "2025-12-31", "val": 250.0, "form": "10-K", "filed": "2026-02-17"}]}
+                },
+            }
+        }
+    }
+    out = extract_sec_fundamentals(facts)
+    assert round(out["quarters"][0]["net_margin_pct"], 1) == 15.0
+    assert round(out["roe_pct"], 1) == 23.0
+
+
+def test_derived_q4_uses_latest_restated_ytd():
+    facts = {
+        "facts": {
+            "us-gaap": {
+                "EarningsPerShareDiluted": {
+                    "units": {
+                        "USD/shares": [
+                            _fact("2025-01-01", "2025-09-30", 2.00, "10-Q", filed="2025-11-01"),
+                            _fact("2025-01-02", "2025-09-30", 2.25, "10-Q/A", filed="2026-02-01"),
+                            _fact("2025-01-01", "2025-12-31", 3.55, "10-K", filed="2026-02-17"),
+                        ]
+                    }
+                }
+            }
+        }
+    }
+    out = extract_sec_fundamentals(facts)
+    assert round(out["quarters"][0]["eps"], 2) == 1.30
+
+
+def test_shrinking_loss_not_positive_growth_or_code33():
+    pct, turn = compute_yoy_growth(-0.40, -1.00)
+    assert pct is None and turn is False
+    facts = {
+        "facts": {
+            "us-gaap": {
+                "Revenues": {
+                    "units": {
+                        "USD": [
+                            _fact("2024-01-01", "2024-03-31", 100),
+                            _fact("2024-04-01", "2024-06-30", 100),
+                            _fact("2024-07-01", "2024-09-30", 100),
+                            _fact("2025-01-01", "2025-03-31", 110),
+                            _fact("2025-04-01", "2025-06-30", 125),
+                            _fact("2025-07-01", "2025-09-30", 150),
+                        ]
+                    }
+                },
+                "NetIncomeLoss": {
+                    "units": {
+                        "USD": [
+                            _fact("2025-01-01", "2025-03-31", -22.0),  # -20%
+                            _fact("2025-04-01", "2025-06-30", -18.75), # -15%
+                            _fact("2025-07-01", "2025-09-30", -15.0),  # -10% (still losing money)
+                        ]
+                    }
+                },
+            }
+        }
+    }
+    out = extract_sec_fundamentals(facts)
+    assert out["code_33"] is False
+
+
+def test_sec_negative_equity_not_overwritten_by_yahoo():
+    sec_data = {
+        "quarters": [{"period_end": "2025-12-31"}],
+        "annual_eps": [],
+        "code_33": False,
+        "eps_accelerating_3q": False,
+        "sales_accelerating_3q": False,
+        "margin_expanding_3q": False,
+        "latest_q_eps_yoy": None,
+        "latest_q_sales_yoy": 20.0,
+        "annual_eps_3yr_cagr": None,
+        "annual_eps_consistent_3yr": False,
+        "roe_pct": None,
+        "fundamental_source": "SEC EDGAR",
+        "as_of_period": "2025-12-31",
+    }
+    merged = merge_yfinance_supplement(sec_data, {"returnOnEquity": 0.45, "earningsQuarterlyGrowth": 0.90})
+    assert merged["roe_pct"] is None
+    assert merged["latest_q_eps_yoy"] is None
+    assert merged["fundamental_source"] == "SEC EDGAR"
+

@@ -57,8 +57,20 @@ def _empty_fundamentals() -> dict[str, Any]:
     }
 
 
+def _sanitize_json(obj: Any) -> Any:
+    import math
+
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_json(v) for v in obj]
+    return obj
+
+
 def download_ohlcv_batches(
-    tickers: list[str], period: str = "400d", chunk_size: int = 100
+    tickers: list[str], period: str = "2y", chunk_size: int = 100
 ) -> dict[str, pd.DataFrame]:
     import yfinance as yf
 
@@ -150,6 +162,18 @@ def _build_stock_record(
     }
 
 
+def _fetch_benchmarks_with_retry() -> dict[str, pd.DataFrame]:
+    bench: dict[str, pd.DataFrame] = {}
+    missing = ["^GSPC", "^IXIC"]
+    for _ in range(2):
+        fetched = download_ohlcv_batches(missing)
+        bench.update(fetched)
+        missing = [s for s in ("^GSPC", "^IXIC") if s not in bench or bench[s].empty]
+        if not missing:
+            break
+    return bench
+
+
 def run_pipeline(
     output_json: Path,
     state_path: Path,
@@ -171,11 +195,12 @@ def run_pipeline(
         universe = universe[:limit]
 
     uni_by_ticker = {u["ticker"]: u for u in universe}
-    all_symbols = ["^GSPC", "^IXIC"] + [u["ticker"] for u in universe]
-    ohlcv_map = download_ohlcv_batches(all_symbols)
+    bench_map = _fetch_benchmarks_with_retry()
+    stock_symbols = [u["ticker"] for u in universe]
+    ohlcv_map = download_ohlcv_batches(stock_symbols) if stock_symbols else {}
 
-    spx_df = ohlcv_map.get("^GSPC", pd.DataFrame())
-    ixic_df = ohlcv_map.get("^IXIC", pd.DataFrame())
+    spx_df = bench_map.get("^GSPC", pd.DataFrame())
+    ixic_df = bench_map.get("^IXIC", pd.DataFrame())
 
     liquid_records: list[dict[str, Any]] = []
     for u in universe:
@@ -225,18 +250,24 @@ def run_pipeline(
     fund_by_ticker: dict[str, dict[str, Any]] = {}
     for ticker in stage2_tickers:
         try:
-            fund_by_ticker[ticker] = fetch_company_fundamentals(ticker, cik_map)
+            fund_by_ticker[ticker] = fetch_company_fundamentals(ticker, cik_map, session=session)
         except Exception:
             fund_by_ticker[ticker] = _empty_fundamentals()
 
-    # Compute sector RS median across Stage 2 + near-miss candidates
+    # Compute sector RS delta relative to the Stage-2/near-miss cohort median (avoids Stage-2 survivorship bias)
     sector_rs_lists: dict[str, list[int]] = {}
+    cohort_rs_vals: list[int] = []
     for tech, _ in main_candidates + near_miss_candidates:
+        if tech.get("rs_est") is None:
+            continue
+        rs_val = int(tech["rs_est"])
+        cohort_rs_vals.append(rs_val)
         sec = fund_by_ticker.get(tech["ticker"], {}).get("sector")
-        if sec and tech.get("rs_est") is not None:
-            sector_rs_lists.setdefault(sec, []).append(int(tech["rs_est"]))
+        if sec:
+            sector_rs_lists.setdefault(sec, []).append(rs_val)
+    cohort_median = float(median(cohort_rs_vals)) if cohort_rs_vals else 50.0
     sector_median_delta = {
-        sec: round(float(median(vals)) - 50.0, 2) for sec, vals in sector_rs_lists.items() if vals
+        sec: round(float(median(vals)) - cohort_median, 2) for sec, vals in sector_rs_lists.items() if vals
     }
 
     as_of_date = market.get("as_of") or (liquid_records[0]["as_of_date"] if liquid_records else datetime.now(timezone.utc).strftime("%Y-%m-%d"))
@@ -275,25 +306,27 @@ def run_pipeline(
 
     now_utc = datetime.now(timezone.utc)
     now_hkt = now_utc + timedelta(hours=8)
-    snapshot = {
-        "generated_at_utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "generated_at_hkt": now_hkt.strftime("%Y-%m-%d %H:%M HKT"),
-        "as_of_date": as_of_date,
-        "universe_stats": {
-            "universe_total": universe_total,
-            "scanned": liquid_count,
-            "passed_stage2": stage2_count,
-            "near_miss": len(near_miss_watch),
-        },
-        "market": market,
-        "main_list": main_list,
-        "near_miss_watch": near_miss_watch,
-        "disclaimer": DISCLAIMER,
-    }
+    snapshot = _sanitize_json(
+        {
+            "generated_at_utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "generated_at_hkt": now_hkt.strftime("%Y-%m-%d %H:%M HKT"),
+            "as_of_date": as_of_date,
+            "universe_stats": {
+                "universe_total": universe_total,
+                "scanned": liquid_count,
+                "passed_stage2": stage2_count,
+                "near_miss": len(near_miss_watch),
+            },
+            "market": market,
+            "main_list": main_list,
+            "near_miss_watch": near_miss_watch,
+            "disclaimer": DISCLAIMER,
+        }
+    )
 
     output_json.parent.mkdir(parents=True, exist_ok=True)
     tmp_out = output_json.with_suffix(".tmp")
-    tmp_out.write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
+    tmp_out.write_text(json.dumps(snapshot, indent=2, allow_nan=False), encoding="utf-8")
     tmp_out.replace(output_json)
     return snapshot
 

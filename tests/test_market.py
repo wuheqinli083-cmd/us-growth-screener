@@ -55,3 +55,19 @@ def test_market_split_flag_between_oneil_and_minervini():
     assert m["minervini_status"] == "Risk-On"
     assert m["is_split"] is True
     assert m["split_reason"]
+
+
+def test_ftd_invalidated_when_subsequent_close_breaks_below():
+    closes = [100.0] * 220 + [90.0, 91.0, 91.2, 91.3, 93.0, 91.5]
+    vols = [1000.0] * 220 + [1200.0, 1000.0, 950.0, 900.0, 1400.0, 1500.0]
+    df = _make_index_df(closes, vols)
+    ftd = detect_follow_through_day(df)
+    assert ftd["has_ftd"] is False
+
+
+def test_missing_benchmark_indices_marked_unverified():
+    m = analyze_market_direction(pd.DataFrame(), pd.DataFrame(), {"pct_stage2": 0.0, "net_new_highs": 0})
+    assert m["oneil_status"] == "[UNVERIFIED]"
+    assert m["minervini_status"] == "[UNVERIFIED]"
+    assert m["is_split"] is False
+

@@ -8,7 +8,7 @@ NASDAQ_LISTED_URL = "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.tx
 OTHER_LISTED_URL = "https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt"
 
 _NON_COMMON_NAME_RE = re.compile(
-    r"\b(warrant|warrants|unit|units|right|rights|preferred|debenture|debentures|"
+    r"\b(warrant|warrants|unit|units|right|rights|debenture|debentures|"
     r"subordinated|notes\s+due|acquisition\s+corp|spac|etn)\b",
     re.IGNORECASE,
 )
@@ -31,12 +31,18 @@ def _is_non_common(raw_symbol: str, name: str, is_nasdaq: bool = False) -> bool:
         return True
     if is_nasdaq and len(sym) == 5 and sym[-1] in ("W", "U", "R", "Z"):
         return True
-    if not is_nasdaq and len(sym) >= 4 and sym.endswith((".W", ".U", ".R", "-WT", "-UN", "-RT")):
+    if not is_nasdaq and (
+        sym.endswith((".W", ".WS", ".U", ".R", ".RT", ".WI", "-WT", "-UN", "-RT"))
+        or ".WS." in sym
+    ):
         return True
     name_clean = name.strip()
     if _NON_COMMON_NAME_RE.search(name_clean):
         return True
     lower = name_clean.lower()
+    if re.search(r"\bpreferred\b", lower):
+        if "common stock" not in lower or "preferred stock" in lower or "series " in lower:
+            return True
     if "depositary" in lower and "american depositary" not in lower:
         return True
     return False
@@ -103,10 +109,12 @@ def parse_other_listed(text: str) -> list[dict[str, str]]:
 
 def fetch_us_common_universe(session: Any | None = None) -> list[dict[str, str]]:
     sess = session or requests.Session()
-    headers = {"User-Agent": "USGrowthScreener/1.0 (personal-research@github.com)"}
-    r_nasdaq = sess.get(NASDAQ_LISTED_URL, timeout=20, **({} if session is not None else {"headers": headers}))
+    req_kwargs: dict[str, Any] = {"timeout": 20}
+    if isinstance(sess, requests.Session):
+        req_kwargs["headers"] = {"User-Agent": "USGrowthScreener research@us-growth-screener.org"}
+    r_nasdaq = sess.get(NASDAQ_LISTED_URL, **req_kwargs)
     r_nasdaq.raise_for_status()
-    r_other = sess.get(OTHER_LISTED_URL, timeout=20, **({} if session is not None else {"headers": headers}))
+    r_other = sess.get(OTHER_LISTED_URL, **req_kwargs)
     r_other.raise_for_status()
 
     combined = parse_nasdaq_listed(r_nasdaq.text) + parse_other_listed(r_other.text)

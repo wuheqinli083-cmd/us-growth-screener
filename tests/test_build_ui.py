@@ -104,3 +104,18 @@ def test_github_workflow_valid_yaml():
     assert wf.exists()
     parsed = yaml.safe_load(wf.read_text())
     assert "schedule" in parsed[True] or "schedule" in parsed.get("on", {})
+
+
+def test_null_market_subfields_and_table_wrap_and_deploy_order():
+    snap = _sample_snapshot(empty=False)
+    snap["market"]["spx"] = None
+    snap["market"]["ixic"] = None
+    snap["market"]["breadth"] = None
+    html = render_html(snap)
+    assert "table-wrap" in html
+    assert "overflow-x: auto" in html
+
+    wf_text = Path(".github/workflows/daily_screen.yml").read_text()
+    assert wf_text.index("Deploy to GitHub Pages") < wf_text.index("Commit updated data snapshot")
+    assert "git pull --rebase" in wf_text
+

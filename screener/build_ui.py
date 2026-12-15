@@ -3,18 +3,33 @@ from __future__ import annotations
 import argparse
 from html import escape
 import json
+import math
 from pathlib import Path
 from typing import Any
 
 
+def _sanitize_json(obj: Any) -> Any:
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_json(v) for v in obj]
+    return obj
+
+
 def render_html(snapshot: dict[str, Any]) -> str:
-    safe_json = json.dumps(snapshot).replace("</", "<\\/")
-    market = snapshot.get("market", {})
-    stats = snapshot.get("universe_stats", {})
-    main_list = snapshot.get("main_list", [])
-    near_list = snapshot.get("near_miss_watch", [])
-    disclaimer = escape(snapshot.get("disclaimer", "Screening tool only — not investment advice"))
-    hkt_time = escape(str(snapshot.get("generated_at_hkt") or snapshot.get("as_of_date") or "—"))
+    clean_snapshot = _sanitize_json(snapshot)
+    safe_json = json.dumps(clean_snapshot, allow_nan=False).replace("</", "<\\/")
+    market = clean_snapshot.get("market") or {}
+    spx = market.get("spx") or {}
+    ixic = market.get("ixic") or {}
+    breadth = market.get("breadth") or {}
+    stats = clean_snapshot.get("universe_stats") or {}
+    main_list = clean_snapshot.get("main_list") or []
+    near_list = clean_snapshot.get("near_miss_watch") or []
+    disclaimer = escape(str(clean_snapshot.get("disclaimer") or "Screening tool only — not investment advice"))
+    hkt_time = escape(str(clean_snapshot.get("generated_at_hkt") or clean_snapshot.get("as_of_date") or "—"))
 
     empty_ssr = ""
     if not main_list:
@@ -384,6 +399,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
   margin-bottom: 6px;
   font-size: 12px;
 }}
+.table-wrap {{
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}}
 .q-table {{
   width: 100%;
   border-collapse: collapse;
@@ -406,7 +426,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
   <header class="topbar">
     <div>
       <h1 class="title">US GROWTH SCREENER</h1>
-      <p class="subtitle mono">{hkt_time} &middot; {int(stats.get("scanned", 0))} scanned &middot; {int(stats.get("passed_stage2", 0))} Stage 2</p>
+      <p class="subtitle mono">{hkt_time} &middot; {int(stats.get("scanned") or 0)} scanned &middot; {int(stats.get("passed_stage2") or 0)} Stage 2</p>
     </div>
     <span class="tag mono">RS (est.)</span>
   </header>
@@ -419,13 +439,13 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
     <div class="market-grid">
       <div class="m-box">
         <span class="m-label">O'Neil Market Pulse</span>
-        <span id="m-oneil" class="m-val">{escape(str(market.get("oneil_status", "—")))}</span>
-        <span id="m-dist" class="m-sub mono">S&amp;P {market.get("spx", {}).get("dist_days", "—")}d &middot; NDQ {market.get("ixic", {}).get("dist_days", "—")}d</span>
+        <span id="m-oneil" class="m-val">{escape(str(market.get("oneil_status") or "—"))}</span>
+        <span id="m-dist" class="m-sub mono">S&amp;P {escape(str(spx.get("dist_days") if spx.get("dist_days") is not None else "—"))}d &middot; NDQ {escape(str(ixic.get("dist_days") if ixic.get("dist_days") is not None else "—"))}d</span>
       </div>
       <div class="m-box">
         <span class="m-label">Minervini Stage &amp; Breadth</span>
-        <span id="m-minervini" class="m-val">{escape(str(market.get("minervini_status", "—")))}</span>
-        <span id="m-breadth" class="m-sub mono">{market.get("breadth", {}).get("pct_stage2", "—")}% in Stage 2</span>
+        <span id="m-minervini" class="m-val">{escape(str(market.get("minervini_status") or "—"))}</span>
+        <span id="m-breadth" class="m-sub mono">{escape(str(breadth.get("pct_stage2") if breadth.get("pct_stage2") is not None else "—"))}% in Stage 2</span>
       </div>
     </div>
     <div id="market-split-note"></div>
@@ -546,11 +566,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
     const chgSign = chg >= 0 ? "+" : "";
     const dayTag = s.is_new_today
       ? '<span class="tag tag-new">NEW &middot; 1d</span>'
-      : (s.days_on_list > 0 ? '<span class="tag mono">Day ' + s.days_on_list + '</span>' : "");
+      : (s.days_on_list > 0 ? '<span class="tag mono">Day ' + esc(s.days_on_list) + '</span>' : "");
     const c33Tag = s.code_33 ? '<span class="tag tag-code33">CODE 33</span>' : "";
     const splitTag = s.is_split ? '<span class="tag tag-split">' + SPLIT_SVG + ' SPLIT</span>' : "";
     const earnTag = s.earnings_warning_days != null
-      ? '<span class="tag tag-earn">Earnings in ' + s.earnings_warning_days + 'd</span>' : "";
+      ? '<span class="tag tag-earn">Earnings in ' + esc(s.earnings_warning_days) + 'd</span>' : "";
     const missHtml = isNear && s.trend_template && s.trend_template.failed_rules && s.trend_template.failed_rules.length
       ? '<div class="split-note">Missed: ' + esc(s.trend_template.failed_rules[0]) + '</div>' : "";
     const splitNote = !isNear && s.is_split && s.split_reason
@@ -646,7 +666,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
     ).join("");
 
     const qTable = qRows
-      ? '<table class="q-table"><thead><tr><th>Period</th><th>EPS</th><th>EPS YoY</th><th>Sales</th><th>Sales YoY</th><th>Margin</th></tr></thead><tbody>' + qRows + '</tbody></table>'
+      ? '<div class="table-wrap"><table class="q-table"><thead><tr><th>Period</th><th>EPS</th><th>EPS YoY</th><th>Sales</th><th>Sales YoY</th><th>Margin</th></tr></thead><tbody>' + qRows + '</tbody></table></div>'
       : '<div class="meta">No quarterly fundamental rows ([UNVERIFIED]).</div>';
 
     document.getElementById("sheet-body").innerHTML =

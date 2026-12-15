@@ -17,7 +17,12 @@ def _normalize_ohlcv(df: pd.DataFrame) -> pd.DataFrame:
     if "Close" not in required or "Volume" not in required:
         return pd.DataFrame()
     out = out.dropna(subset=["Close", "Volume"])
-    out = out[out["Close"] > 0]
+    out = out[np.isfinite(out["Close"]) & np.isfinite(out["Volume"]) & (out["Close"] > 0)]
+    for col in ("High", "Low"):
+        if col in out.columns:
+            bad = ~np.isfinite(out[col]) | (out[col] <= 0)
+            if bad.any():
+                out[col] = out[col].where(~bad, out["Close"])
     return out
 
 
@@ -100,10 +105,18 @@ def compute_stock_technicals(ticker: str, df: pd.DataFrame) -> dict[str, Any] | 
     ).max(axis=1)
     atr10 = float(tr.iloc[-10:].mean())
     atr50 = float(tr.iloc[-50:].mean())
-    atr_contraction_ratio = round(atr10 / atr50, 3) if atr50 > 0 else 1.0
+    atr_contraction_ratio = (
+        round(atr10 / atr50, 3)
+        if (np.isfinite(atr10) and np.isfinite(atr50) and atr50 > 0)
+        else 1.0
+    )
 
     avg_vol_10d = float(vol.iloc[-10:].mean())
-    vol_dryup_ratio = round(avg_vol_10d / avg_vol_50d, 3) if avg_vol_50d > 0 else 1.0
+    vol_dryup_ratio = (
+        round(avg_vol_10d / avg_vol_50d, 3)
+        if (np.isfinite(avg_vol_10d) and np.isfinite(avg_vol_50d) and avg_vol_50d > 0)
+        else 1.0
+    )
 
     last_idx = clean.index[-1]
     as_of_date = last_idx.strftime("%Y-%m-%d") if hasattr(last_idx, "strftime") else str(last_idx)[:10]

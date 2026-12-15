@@ -4,7 +4,7 @@ from typing import Any
 
 
 def score_minervini_sepa(tech: dict[str, Any], tt: dict[str, Any], fund: dict[str, Any]) -> dict[str, Any]:
-    rs = tech.get("rs_est") or 0
+    rs = tech["rs_est"] if tech.get("rs_est") is not None else 0
     pct_high = tech.get("pct_from_52w_high")
     sma200_4m_up = bool(tech.get("sma200_4m_up"))
 
@@ -71,7 +71,7 @@ def score_minervini_sepa(tech: dict[str, Any], tt: dict[str, Any], fund: dict[st
     fund_pts = q_eps_pts + q_sales_pts + accel_pts
 
     # 3. Supply demand, tightness proxy & nimble cap (25 pts)
-    up_down = tech.get("up_down_vol_ratio_50d") or 1.0
+    up_down = tech["up_down_vol_ratio_50d"] if tech.get("up_down_vol_ratio_50d") is not None else 1.0
     if up_down >= 1.5:
         vol_pts = 8
     elif up_down >= 1.2:
@@ -81,8 +81,8 @@ def score_minervini_sepa(tech: dict[str, Any], tt: dict[str, Any], fund: dict[st
     else:
         vol_pts = 0
 
-    atr_r = tech.get("atr_contraction_ratio") or 1.0
-    vol_dry = tech.get("vol_dryup_ratio") or 1.0
+    atr_r = tech["atr_contraction_ratio"] if tech.get("atr_contraction_ratio") is not None else 1.0
+    vol_dry = tech["vol_dryup_ratio"] if tech.get("vol_dryup_ratio") is not None else 1.0
     atr_pts = 5 if atr_r <= 0.75 else (3 if atr_r <= 0.90 else 0)
     dry_pts = 5 if vol_dry <= 0.80 else (3 if vol_dry <= 0.95 else 0)
 
@@ -137,14 +137,14 @@ def score_oneil_canslim(
     n_pts = 10 if (pct_high is not None and pct_high <= 5.0) else (7 if (pct_high is not None and pct_high <= 15.0) else (4 if (pct_high is not None and pct_high <= 25.0) else 0))
 
     # S: Supply & demand (15 pts)
-    up_down = tech.get("up_down_vol_ratio_50d") or 1.0
+    up_down = tech["up_down_vol_ratio_50d"] if tech.get("up_down_vol_ratio_50d") is not None else 1.0
     s_vol = 9 if up_down >= 1.5 else (6 if up_down >= 1.2 else (3 if up_down >= 1.0 else 0))
     flt = fund.get("float_shares")
     s_flt = 6 if (flt is not None and flt < 1e8) else (4 if (flt is not None and flt < 3e8) else (2 if (flt is not None and flt < 1e9) else 0))
     s_pts = s_vol + s_flt
 
     # L: Leader RS & sector relative strength (15 pts)
-    rs = tech.get("rs_est") or 0
+    rs = tech["rs_est"] if tech.get("rs_est") is not None else 0
     l_rs = 10 if rs >= 90 else (7 if rs >= 80 else (4 if rs >= 70 else 0))
     l_sec = 5 if (sector_rs_delta is not None and sector_rs_delta >= 5.0) else (3 if (sector_rs_delta is not None and sector_rs_delta > 0) else 0)
     l_pts = l_rs + l_sec

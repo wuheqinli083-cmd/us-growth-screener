@@ -61,16 +61,19 @@ def detect_follow_through_day(df: pd.DataFrame) -> dict[str, Any]:
     low_close = closes[low_idx]
 
     rally_day = 0
+    ftd_idx: int | None = None
+    ftd_rally_day = 0
     for i in range(low_idx + 1, len(closes)):
-        if closes[i] < low_close:
-            rally_day = 0
-            low_close = closes[i]
-            continue
         rally_day += 1
+        if ftd_idx is not None and closes[i] < closes[ftd_idx]:
+            ftd_idx = None
         ret = (closes[i] / closes[i - 1]) - 1.0 if closes[i - 1] > 0 else 0.0
-        if rally_day >= 4 and ret >= 0.0125 and vols[i] > vols[i - 1]:
-            return {"has_ftd": True, "ftd_date": dates[i], "rally_day": rally_day}
+        if ftd_idx is None and rally_day >= 4 and ret >= 0.0125 and vols[i] > vols[i - 1]:
+            ftd_idx = i
+            ftd_rally_day = rally_day
 
+    if ftd_idx is not None:
+        return {"has_ftd": True, "ftd_date": dates[ftd_idx], "rally_day": ftd_rally_day}
     return {"has_ftd": False, "ftd_date": None, "rally_day": rally_day}
 
 
@@ -115,6 +118,18 @@ def analyze_market_direction(
 ) -> dict[str, Any]:
     spx = _index_summary(spx_df)
     ixic = _index_summary(ixic_df)
+
+    if spx["as_of"] is None and ixic["as_of"] is None:
+        return {
+            "oneil_status": "[UNVERIFIED]",
+            "minervini_status": "[UNVERIFIED]",
+            "is_split": False,
+            "split_reason": None,
+            "spx": spx,
+            "ixic": ixic,
+            "breadth": dict(breadth),
+            "as_of": "",
+        }
 
     max_dist = max(spx["dist_days"], ixic["dist_days"])
     either_below_50 = (not spx["above_50d"]) or (not ixic["above_50d"])

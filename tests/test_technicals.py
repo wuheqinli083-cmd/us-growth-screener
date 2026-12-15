@@ -45,6 +45,9 @@ def test_rs_formula_and_percentile_ranking():
     assert ranked["MID"]["rs_est"] > ranked["LAG"]["rs_est"]
 
 
+import math
+
+
 def test_trend_template_8_rules_and_near_miss():
     rec = compute_stock_technicals("LEAD", _make_uptrend_df(280, 40.0, 140.0, 2_000_000))
     rec["rs_est"] = 92
@@ -59,3 +62,15 @@ def test_trend_template_8_rules_and_near_miss():
     assert tt_near["passed_count"] == 7
     assert len(tt_near["failed_rules"]) == 1
     assert "RS" in tt_near["failed_rules"][0]
+
+
+def test_nan_high_low_sanitized_to_finite_floats():
+    df = _make_uptrend_df(290, 40.0, 140.0, 2_000_000)
+    df.iloc[-15:, df.columns.get_loc("High")] = np.nan
+    df.iloc[-15:, df.columns.get_loc("Low")] = np.nan
+    rec = compute_stock_technicals("NANHL", df)
+    assert rec is not None
+    for k, v in rec.items():
+        if isinstance(v, float):
+            assert math.isfinite(v), f"{k} was non-finite: {v}"
+

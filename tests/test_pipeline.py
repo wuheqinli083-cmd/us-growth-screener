@@ -96,3 +96,67 @@ def test_empty_survivors_bear_market_writes_valid_json(monkeypatch, tmp_path: Pa
     snap = pipeline_mod.run_pipeline(tmp_path / "latest.json", tmp_path / "state.json")
     assert snap["main_list"] == []
     assert snap["near_miss_watch"] == []
+
+
+def test_non_finite_floats_sanitized_and_2y_default(monkeypatch, tmp_path: Path):
+    import inspect
+
+    assert inspect.signature(pipeline_mod.download_ohlcv_batches).parameters["period"].default == "2y"
+
+    monkeypatch.setattr(
+        pipeline_mod,
+        "fetch_us_common_universe",
+        lambda session=None: [{"ticker": "WIN", "raw_symbol": "WIN", "name": "Win Corp", "exchange": "NASDAQ"}],
+    )
+    prices = {
+        "^GSPC": _df(290, 5000, 6000, 1e9),
+        "^IXIC": _df(290, 15000, 19000, 2e9),
+        "WIN": _df(290, 40, 160, 2_000_000),
+    }
+    calls = []
+
+    def flaky_download(tickers):
+        calls.append(list(tickers))
+        if len(calls) == 1 and "^GSPC" in tickers:
+            return {}  # First benchmark fetch fails -> retry must recover it
+        return {t: prices[t] for t in tickers if t in prices}
+
+    monkeypatch.setattr(pipeline_mod, "download_ohlcv_batches", flaky_download)
+    monkeypatch.setattr(pipeline_mod, "load_sec_cik_map", lambda session=None: {})
+    monkeypatch.setattr(
+        pipeline_mod,
+        "fetch_company_fundamentals",
+        lambda ticker, cik_map, session=None: {
+            "quarters": [],
+            "annual_eps": [],
+            "code_33": False,
+            "eps_accelerating_3q": False,
+            "sales_accelerating_3q": False,
+            "margin_expanding_3q": False,
+            "latest_q_eps_yoy": float("nan"),
+            "latest_q_sales_yoy": float("inf"),
+            "annual_eps_3yr_cagr": None,
+            "annual_eps_consistent_3yr": False,
+            "roe_pct": None,
+            "sector": "Tech",
+            "industry": "Software",
+            "market_cap": 10e9,
+            "float_shares": 8e7,
+            "inst_ownership_pct": 55.0,
+            "days_to_earnings": None,
+            "fundamental_source": "Yahoo Finance",
+            "as_of_period": None,
+        },
+    )
+
+    out_json = tmp_path / "latest.json"
+    snap = pipeline_mod.run_pipeline(out_json, tmp_path / "state.json")
+    assert snap["market"]["oneil_status"] != "[UNVERIFIED]"
+    raw_text = out_json.read_text()
+
+    def _reject_nan(val):
+        raise ValueError(f"Invalid JSON constant {val}")
+
+    parsed = json.loads(raw_text, parse_constant=_reject_nan)
+    assert parsed["main_list"][0]["fundamentals"]["latest_q_eps_yoy"] is None
+
