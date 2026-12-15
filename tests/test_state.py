@@ -1,0 +1,35 @@
+from pathlib import Path
+from screener.state import load_state, save_state, update_list_state
+
+
+def test_new_returning_and_dropped_streaks():
+    s0 = {}
+    s1, meta1 = update_list_state(s0, ["NVDA", "PLTR"], "2026-12-14")
+    assert meta1["NVDA"] == {"first_seen": "2026-12-14", "days_on_list": 1, "is_new_today": True}
+
+    s2, meta2 = update_list_state(s1, ["NVDA", "CRWD"], "2026-12-15")
+    assert meta2["NVDA"] == {"first_seen": "2026-12-14", "days_on_list": 2, "is_new_today": False}
+    assert meta2["CRWD"] == {"first_seen": "2026-12-15", "days_on_list": 1, "is_new_today": True}
+    assert "PLTR" not in s2["active"]
+
+    # PLTR re-enters later -> streak resets to 1
+    s3, meta3 = update_list_state(s2, ["NVDA", "PLTR"], "2026-12-16")
+    assert meta3["PLTR"]["days_on_list"] == 1
+    assert meta3["PLTR"]["is_new_today"] is True
+
+
+def test_same_day_rerun_is_idempotent(tmp_path: Path):
+    # Review Focus #5: re-running same as_of_date must NOT double increment days_on_list
+    s1, meta1 = update_list_state({}, ["NVDA"], "2026-12-14")
+    s2, meta2 = update_list_state(s1, ["NVDA", "MSFT"], "2026-12-15")
+    assert meta2["NVDA"] == {"first_seen": "2026-12-14", "days_on_list": 2, "is_new_today": False}
+    assert meta2["MSFT"] == {"first_seen": "2026-12-15", "days_on_list": 1, "is_new_today": True}
+
+    s2_rerun, meta2_rerun = update_list_state(s2, ["NVDA", "MSFT"], "2026-12-15")
+    assert meta2_rerun["NVDA"] == {"first_seen": "2026-12-14", "days_on_list": 2, "is_new_today": False}
+    assert meta2_rerun["MSFT"] == {"first_seen": "2026-12-15", "days_on_list": 1, "is_new_today": True}
+
+    p = tmp_path / "state.json"
+    save_state(p, s2_rerun)
+    assert load_state(p)["last_run_date"] == "2026-12-15"
+    assert load_state(tmp_path / "missing.json") == {}
