@@ -1,0 +1,318 @@
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
+from statistics import median
+from typing import Any
+import pandas as pd
+import requests
+
+from screener.fundamentals import fetch_company_fundamentals, load_sec_cik_map
+from screener.market import analyze_market_direction
+from screener.scoring import (
+    classify_stock_recommendation,
+    score_minervini_sepa,
+    score_oneil_canslim,
+)
+from screener.state import load_state, save_state, update_list_state
+from screener.technicals import (
+    assign_rs_percentiles,
+    compute_stock_technicals,
+    evaluate_trend_template,
+)
+from screener.universe import fetch_us_common_universe
+
+SMOKE_SEED_TICKERS = [
+    "NVDA", "AAPL", "MSFT", "META", "AMZN", "GOOGL", "PLTR", "CRWD",
+    "AVGO", "LLY", "COST", "NFLX", "NOW", "ANET", "APP", "AXON",
+    "GE", "HWM", "VRT", "FIX", "WMT", "JPM", "UNH", "AMD", "TSLA",
+]
+
+DISCLAIMER = "Screening tool only — not investment advice"
+
+
+def _empty_fundamentals() -> dict[str, Any]:
+    return {
+        "quarters": [],
+        "annual_eps": [],
+        "code_33": False,
+        "eps_accelerating_3q": False,
+        "sales_accelerating_3q": False,
+        "margin_expanding_3q": False,
+        "latest_q_eps_yoy": None,
+        "latest_q_sales_yoy": None,
+        "annual_eps_3yr_cagr": None,
+        "annual_eps_consistent_3yr": False,
+        "roe_pct": None,
+        "sector": None,
+        "industry": None,
+        "market_cap": None,
+        "float_shares": None,
+        "inst_ownership_pct": None,
+        "days_to_earnings": None,
+        "fundamental_source": "[UNVERIFIED]",
+        "as_of_period": None,
+    }
+
+
+def download_ohlcv_batches(
+    tickers: list[str], period: str = "400d", chunk_size: int = 100
+) -> dict[str, pd.DataFrame]:
+    import yfinance as yf
+
+    result: dict[str, pd.DataFrame] = {}
+    unique_tickers = list(dict.fromkeys(tickers))
+    for i in range(0, len(unique_tickers), chunk_size):
+        chunk = unique_tickers[i : i + chunk_size]
+        try:
+            raw = yf.download(
+                chunk if len(chunk) > 1 else chunk[0],
+                period=period,
+                group_by="ticker",
+                threads=True,
+                progress=False,
+                auto_adjust=True,
+            )
+        except Exception:
+            continue
+        if raw is None or raw.empty:
+            continue
+        if isinstance(raw.columns, pd.MultiIndex):
+            top_cols = set(raw.columns.get_level_values(0))
+            for t in chunk:
+                if t in top_cols:
+                    sub = raw[t].dropna(how="all")
+                    if not sub.empty:
+                        result[t] = sub
+        elif len(chunk) == 1:
+            result[chunk[0]] = raw.dropna(how="all")
+    return result
+
+
+def _build_stock_record(
+    uni_item: dict[str, Any],
+    tech: dict[str, Any],
+    tt: dict[str, Any],
+    fund: dict[str, Any],
+    sector_rs_delta: float | None,
+    state_meta: dict[str, Any] | None,
+) -> dict[str, Any]:
+    minervini = score_minervini_sepa(tech, tt, fund)
+    oneil = score_oneil_canslim(tech, tt, fund, sector_rs_delta=sector_rs_delta)
+    rec = classify_stock_recommendation(minervini, oneil, fund)
+
+    return {
+        "ticker": tech["ticker"],
+        "name": uni_item.get("name") or tech["ticker"],
+        "exchange": uni_item.get("exchange") or "US",
+        "sector": fund.get("sector"),
+        "industry": fund.get("industry"),
+        "close": tech["close"],
+        "daily_change_pct": tech["daily_change_pct"],
+        "rs_est": tech["rs_est"],
+        "pct_from_52w_high": tech["pct_from_52w_high"],
+        "pct_above_52w_low": tech["pct_above_52w_low"],
+        "up_down_vol_ratio_50d": tech["up_down_vol_ratio_50d"],
+        "atr_contraction_ratio": tech["atr_contraction_ratio"],
+        "vol_dryup_ratio": tech["vol_dryup_ratio"],
+        "minervini_score": minervini["score"],
+        "oneil_score": oneil["score"],
+        "badge": rec["badge"],
+        "code_33": minervini["code_33"],
+        "is_split": rec["is_split"],
+        "split_reason": rec["split_reason"],
+        "earnings_warning_days": rec["earnings_warning_days"],
+        "is_new_today": state_meta["is_new_today"] if state_meta else False,
+        "days_on_list": state_meta["days_on_list"] if state_meta else 0,
+        "first_seen": state_meta["first_seen"] if state_meta else None,
+        "trend_template": tt,
+        "minervini_breakdown": minervini["breakdown"],
+        "oneil_letters": oneil["letters"],
+        "fundamentals": {
+            "quarters": fund.get("quarters", []),
+            "annual_eps": fund.get("annual_eps", []),
+            "latest_q_eps_yoy": fund.get("latest_q_eps_yoy"),
+            "latest_q_sales_yoy": fund.get("latest_q_sales_yoy"),
+            "annual_eps_3yr_cagr": fund.get("annual_eps_3yr_cagr"),
+            "annual_eps_consistent_3yr": fund.get("annual_eps_consistent_3yr"),
+            "roe_pct": fund.get("roe_pct"),
+            "market_cap": fund.get("market_cap"),
+            "float_shares": fund.get("float_shares"),
+            "inst_ownership_pct": fund.get("inst_ownership_pct"),
+            "days_to_earnings": fund.get("days_to_earnings"),
+            "fundamental_source": fund.get("fundamental_source", "[UNVERIFIED]"),
+            "as_of_period": fund.get("as_of_period"),
+        },
+        "price_source": tech.get("source", "Yahoo Finance"),
+        "price_as_of": tech.get("as_of_date"),
+    }
+
+
+def run_pipeline(
+    output_json: Path,
+    state_path: Path,
+    limit: int | None = None,
+    smoke: bool = False,
+) -> dict[str, Any]:
+    session = requests.Session()
+    universe = fetch_us_common_universe(session=session)
+    universe_total = len(universe)
+
+    if smoke:
+        seed_set = set(SMOKE_SEED_TICKERS)
+        seeded = [u for u in universe if u["ticker"] in seed_set]
+        if seeded:
+            universe = seeded
+        else:
+            universe = universe[:25]
+    if limit is not None and limit > 0:
+        universe = universe[:limit]
+
+    uni_by_ticker = {u["ticker"]: u for u in universe}
+    all_symbols = ["^GSPC", "^IXIC"] + [u["ticker"] for u in universe]
+    ohlcv_map = download_ohlcv_batches(all_symbols)
+
+    spx_df = ohlcv_map.get("^GSPC", pd.DataFrame())
+    ixic_df = ohlcv_map.get("^IXIC", pd.DataFrame())
+
+    liquid_records: list[dict[str, Any]] = []
+    for u in universe:
+        t = u["ticker"]
+        df = ohlcv_map.get(t)
+        if df is None:
+            continue
+        tech = compute_stock_technicals(t, df)
+        if tech is not None:
+            liquid_records.append(tech)
+
+    assign_rs_percentiles(liquid_records)
+
+    main_candidates: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    near_miss_candidates: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    new_highs = 0
+    new_lows = 0
+
+    for tech in liquid_records:
+        if tech.get("is_new_52w_high"):
+            new_highs += 1
+        if tech.get("is_new_52w_low"):
+            new_lows += 1
+        tt = evaluate_trend_template(tech)
+        if tt["passed_all"]:
+            main_candidates.append((tech, tt))
+        elif tt["passed_count"] == 7:
+            near_miss_candidates.append((tech, tt))
+
+    liquid_count = len(liquid_records)
+    stage2_count = len(main_candidates)
+    pct_stage2 = round((stage2_count / liquid_count) * 100.0, 2) if liquid_count > 0 else 0.0
+    breadth = {
+        "pct_stage2": pct_stage2,
+        "net_new_highs": new_highs - new_lows,
+        "new_highs": new_highs,
+        "new_lows": new_lows,
+        "liquid_count": liquid_count,
+        "stage2_count": stage2_count,
+    }
+    market = analyze_market_direction(spx_df, ixic_df, breadth)
+
+    # Stage 2 fundamentals ONLY for 8/8 and 7/8 candidates
+    stage2_tickers = [t["ticker"] for t, _ in main_candidates] + [t["ticker"] for t, _ in near_miss_candidates]
+    cik_map = load_sec_cik_map(session=session) if stage2_tickers else {}
+
+    fund_by_ticker: dict[str, dict[str, Any]] = {}
+    for ticker in stage2_tickers:
+        try:
+            fund_by_ticker[ticker] = fetch_company_fundamentals(ticker, cik_map)
+        except Exception:
+            fund_by_ticker[ticker] = _empty_fundamentals()
+
+    # Compute sector RS median across Stage 2 + near-miss candidates
+    sector_rs_lists: dict[str, list[int]] = {}
+    for tech, _ in main_candidates + near_miss_candidates:
+        sec = fund_by_ticker.get(tech["ticker"], {}).get("sector")
+        if sec and tech.get("rs_est") is not None:
+            sector_rs_lists.setdefault(sec, []).append(int(tech["rs_est"]))
+    sector_median_delta = {
+        sec: round(float(median(vals)) - 50.0, 2) for sec, vals in sector_rs_lists.items() if vals
+    }
+
+    as_of_date = market.get("as_of") or (liquid_records[0]["as_of_date"] if liquid_records else datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    prev_state = load_state(state_path)
+    today_main_tickers = [t["ticker"] for t, _ in main_candidates]
+    new_state, state_meta_map = update_list_state(prev_state, today_main_tickers, as_of_date)
+    save_state(state_path, new_state)
+
+    main_list: list[dict[str, Any]] = []
+    for tech, tt in main_candidates:
+        t = tech["ticker"]
+        fund = fund_by_ticker.get(t, _empty_fundamentals())
+        s_delta = sector_median_delta.get(fund.get("sector")) if fund.get("sector") else None
+        main_list.append(
+            _build_stock_record(uni_by_ticker[t], tech, tt, fund, s_delta, state_meta_map.get(t))
+        )
+
+    main_list.sort(
+        key=lambda x: (max(x["minervini_score"], x["oneil_score"]), x["rs_est"] or 0),
+        reverse=True,
+    )
+
+    near_miss_watch: list[dict[str, Any]] = []
+    for tech, tt in near_miss_candidates:
+        t = tech["ticker"]
+        fund = fund_by_ticker.get(t, _empty_fundamentals())
+        s_delta = sector_median_delta.get(fund.get("sector")) if fund.get("sector") else None
+        near_miss_watch.append(
+            _build_stock_record(uni_by_ticker[t], tech, tt, fund, s_delta, None)
+        )
+
+    near_miss_watch.sort(
+        key=lambda x: (max(x["minervini_score"], x["oneil_score"]), x["rs_est"] or 0),
+        reverse=True,
+    )
+
+    now_utc = datetime.now(timezone.utc)
+    now_hkt = now_utc + timedelta(hours=8)
+    snapshot = {
+        "generated_at_utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at_hkt": now_hkt.strftime("%Y-%m-%d %H:%M HKT"),
+        "as_of_date": as_of_date,
+        "universe_stats": {
+            "universe_total": universe_total,
+            "scanned": liquid_count,
+            "passed_stage2": stage2_count,
+            "near_miss": len(near_miss_watch),
+        },
+        "market": market,
+        "main_list": main_list,
+        "near_miss_watch": near_miss_watch,
+        "disclaimer": DISCLAIMER,
+    }
+
+    output_json.parent.mkdir(parents=True, exist_ok=True)
+    tmp_out = output_json.with_suffix(".tmp")
+    tmp_out.write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
+    tmp_out.replace(output_json)
+    return snapshot
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Run US Growth Stock Screener pipeline.")
+    parser.add_argument("--out", type=Path, default=Path("data/latest.json"))
+    parser.add_argument("--state", type=Path, default=Path("data/state.json"))
+    parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--smoke", action="store_true")
+    args = parser.parse_args(argv)
+    snap = run_pipeline(args.out, args.state, limit=args.limit, smoke=args.smoke)
+    stats = snap["universe_stats"]
+    print(
+        f"As of {snap['as_of_date']}: scanned={stats['scanned']}, "
+        f"main={stats['passed_stage2']}, near_miss={stats['near_miss']}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

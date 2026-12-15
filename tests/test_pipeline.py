@@ -1,0 +1,98 @@
+import json
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import screener.pipeline as pipeline_mod
+
+
+def _df(days=270, start=40.0, end=140.0, vol=2_000_000):
+    dates = pd.bdate_range("2025-11-01", periods=days)
+    c = np.linspace(start, end, days)
+    return pd.DataFrame(
+        {"Open": c, "High": c * 1.01, "Low": c * 0.99, "Close": c, "Volume": np.full(days, vol)},
+        index=dates,
+    )
+
+
+def test_two_stage_gating_and_error_resilience(monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(
+        pipeline_mod,
+        "fetch_us_common_universe",
+        lambda session=None: [
+            {"ticker": "WIN", "raw_symbol": "WIN", "name": "Winner Corp", "exchange": "NASDAQ"},
+            {"ticker": "FAIL", "raw_symbol": "FAIL", "name": "Fail Corp", "exchange": "NYSE"},
+            {"ticker": "LAG", "raw_symbol": "LAG", "name": "Laggard Corp", "exchange": "NYSE"},
+        ],
+    )
+    prices = {
+        "^GSPC": _df(270, 5000, 6000, 1e9),
+        "^IXIC": _df(270, 15000, 19000, 2e9),
+        "WIN": _df(270, 40, 160, 2_000_000),
+        "FAIL": _df(270, 45, 155, 2_000_000),
+        "LAG": _df(270, 150, 90, 2_000_000),  # fails Trend Template -> must NOT hit Stage 2
+    }
+    monkeypatch.setattr(
+        pipeline_mod,
+        "download_ohlcv_batches",
+        lambda tickers: {t: prices[t] for t in tickers if t in prices},
+    )
+    monkeypatch.setattr(pipeline_mod, "load_sec_cik_map", lambda session=None: {"WIN": "0000000001"})
+
+    fetched_stage2 = []
+
+    def fake_fetch_fund(ticker, cik_map, session=None):
+        fetched_stage2.append(ticker)
+        if ticker == "FAIL":
+            raise RuntimeError("transient network error")
+        return {
+            "quarters": [],
+            "annual_eps": [],
+            "code_33": False,
+            "eps_accelerating_3q": False,
+            "sales_accelerating_3q": False,
+            "margin_expanding_3q": False,
+            "latest_q_eps_yoy": 40.0,
+            "latest_q_sales_yoy": 30.0,
+            "annual_eps_3yr_cagr": 32.0,
+            "annual_eps_consistent_3yr": True,
+            "roe_pct": 22.0,
+            "sector": "Tech",
+            "industry": "Software",
+            "market_cap": 10e9,
+            "float_shares": 8e7,
+            "inst_ownership_pct": 55.0,
+            "days_to_earnings": 30,
+            "fundamental_source": "SEC EDGAR",
+            "as_of_period": "2025-12-31",
+        }
+
+    monkeypatch.setattr(pipeline_mod, "fetch_company_fundamentals", fake_fetch_fund)
+
+    out_json = tmp_path / "latest.json"
+    state_json = tmp_path / "state.json"
+    snap = pipeline_mod.run_pipeline(out_json, state_json)
+    assert "LAG" not in fetched_stage2
+    assert "WIN" in fetched_stage2
+    assert "FAIL" in fetched_stage2
+    assert len(snap["main_list"]) >= 1
+    assert json.loads(out_json.read_text())["disclaimer"] == "Screening tool only — not investment advice"
+
+
+def test_empty_survivors_bear_market_writes_valid_json(monkeypatch, tmp_path: Path):
+    # Review Focus #4: 0 stocks pass Trend Template -> valid empty lists
+    monkeypatch.setattr(
+        pipeline_mod,
+        "fetch_us_common_universe",
+        lambda session=None: [{"ticker": "LAG", "raw_symbol": "LAG", "name": "Lag", "exchange": "NYSE"}],
+    )
+    prices = {
+        "^GSPC": _df(270, 6000, 4800, 1e9),
+        "^IXIC": _df(270, 19000, 15000, 2e9),
+        "LAG": _df(270, 150, 90, 2_000_000),
+    }
+    monkeypatch.setattr(pipeline_mod, "download_ohlcv_batches", lambda tickers: prices)
+    monkeypatch.setattr(pipeline_mod, "load_sec_cik_map", lambda session=None: {})
+
+    snap = pipeline_mod.run_pipeline(tmp_path / "latest.json", tmp_path / "state.json")
+    assert snap["main_list"] == []
+    assert snap["near_miss_watch"] == []
