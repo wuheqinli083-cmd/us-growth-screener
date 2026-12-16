@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timedelta, timezone
 import json
+import time
 from pathlib import Path
 from statistics import median
 from typing import Any
@@ -70,36 +71,58 @@ def _sanitize_json(obj: Any) -> Any:
 
 
 def download_ohlcv_batches(
-    tickers: list[str], period: str = "2y", chunk_size: int = 100
+    tickers: list[str],
+    period: str = "2y",
+    chunk_size: int = 50,
+    batch_delay: float = 0.5,
+    max_retries: int = 2,
+    retry_chunk_size: int = 20,
 ) -> dict[str, pd.DataFrame]:
     import yfinance as yf
 
     result: dict[str, pd.DataFrame] = {}
     unique_tickers = list(dict.fromkeys(tickers))
-    for i in range(0, len(unique_tickers), chunk_size):
-        chunk = unique_tickers[i : i + chunk_size]
-        try:
-            raw = yf.download(
-                chunk if len(chunk) > 1 else chunk[0],
-                period=period,
-                group_by="ticker",
-                threads=True,
-                progress=False,
-                auto_adjust=True,
-            )
-        except Exception:
-            continue
-        if raw is None or raw.empty:
-            continue
-        if isinstance(raw.columns, pd.MultiIndex):
-            top_cols = set(raw.columns.get_level_values(0))
-            for t in chunk:
-                if t in top_cols:
-                    sub = raw[t].dropna(how="all")
-                    if not sub.empty:
-                        result[t] = sub
-        elif len(chunk) == 1:
-            result[chunk[0]] = raw.dropna(how="all")
+
+    def _download_chunks(target_tickers: list[str], c_size: int, delay: float) -> None:
+        for idx, i in enumerate(range(0, len(target_tickers), c_size)):
+            if idx > 0 and delay > 0:
+                time.sleep(delay)
+            chunk = target_tickers[i : i + c_size]
+            try:
+                raw = yf.download(
+                    chunk if len(chunk) > 1 else chunk[0],
+                    period=period,
+                    group_by="ticker",
+                    threads=True,
+                    progress=False,
+                    auto_adjust=True,
+                )
+            except Exception:
+                continue
+            if raw is None or raw.empty:
+                continue
+            if isinstance(raw.columns, pd.MultiIndex):
+                top_cols = set(raw.columns.get_level_values(0))
+                for t in chunk:
+                    if t in top_cols:
+                        sub = raw[t].dropna(how="all")
+                        if not sub.empty:
+                            result[t] = sub
+            elif len(chunk) == 1:
+                sub = raw.dropna(how="all")
+                if not sub.empty:
+                    result[chunk[0]] = sub
+
+    _download_chunks(unique_tickers, chunk_size, batch_delay)
+
+    for attempt in range(max_retries):
+        missing = [t for t in unique_tickers if t not in result]
+        if not missing:
+            break
+        backoff = min(2.0 ** attempt, 4.0)
+        time.sleep(backoff)
+        _download_chunks(missing, retry_chunk_size, batch_delay)
+
     return result
 
 
@@ -254,26 +277,26 @@ def run_pipeline(
         except Exception:
             fund_by_ticker[ticker] = _empty_fundamentals()
 
-    # Compute sector RS delta relative to the Stage-2/near-miss cohort median (avoids Stage-2 survivorship bias)
+    # Compute sector RS delta relative to the 50.0 market-wide median baseline (avoids Stage-2 survivorship bias)
     sector_rs_lists: dict[str, list[int]] = {}
-    cohort_rs_vals: list[int] = []
     for tech, _ in main_candidates + near_miss_candidates:
         if tech.get("rs_est") is None:
             continue
         rs_val = int(tech["rs_est"])
-        cohort_rs_vals.append(rs_val)
         sec = fund_by_ticker.get(tech["ticker"], {}).get("sector")
         if sec:
             sector_rs_lists.setdefault(sec, []).append(rs_val)
-    cohort_median = float(median(cohort_rs_vals)) if cohort_rs_vals else 50.0
     sector_median_delta = {
-        sec: round(float(median(vals)) - cohort_median, 2) for sec, vals in sector_rs_lists.items() if vals
+        sec: round(float(median(vals)) - 50.0, 2) for sec, vals in sector_rs_lists.items() if vals
     }
 
+    failed_downloads_set = {t for t in stock_symbols if t not in ohlcv_map}
     as_of_date = market.get("as_of") or (liquid_records[0]["as_of_date"] if liquid_records else datetime.now(timezone.utc).strftime("%Y-%m-%d"))
     prev_state = load_state(state_path)
     today_main_tickers = [t["ticker"] for t, _ in main_candidates]
-    new_state, state_meta_map = update_list_state(prev_state, today_main_tickers, as_of_date)
+    new_state, state_meta_map = update_list_state(
+        prev_state, today_main_tickers, as_of_date, failed_downloads=failed_downloads_set
+    )
     save_state(state_path, new_state)
 
     main_list: list[dict[str, Any]] = []
@@ -316,6 +339,7 @@ def run_pipeline(
                 "scanned": liquid_count,
                 "passed_stage2": stage2_count,
                 "near_miss": len(near_miss_watch),
+                "failed_downloads": len(failed_downloads_set),
             },
             "market": market,
             "main_list": main_list,

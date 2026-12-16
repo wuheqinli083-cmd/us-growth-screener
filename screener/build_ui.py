@@ -426,7 +426,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
   <header class="topbar">
     <div>
       <h1 class="title">US GROWTH SCREENER</h1>
-      <p class="subtitle mono">{hkt_time} &middot; {int(stats.get("scanned") or 0)} scanned &middot; {int(stats.get("passed_stage2") or 0)} Stage 2</p>
+      <p class="subtitle mono">{hkt_time} &middot; {int(stats.get("scanned") or 0)} scanned &middot; {int(stats.get("passed_stage2") or 0)} Stage 2 &middot; {int(stats.get("failed_downloads") or 0)} failed</p>
     </div>
     <span class="tag mono">RS (est.)</span>
   </header>

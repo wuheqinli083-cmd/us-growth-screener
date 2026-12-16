@@ -23,11 +23,15 @@ def save_state(path: Path, state: dict[str, Any]) -> None:
 
 
 def update_list_state(
-    prev_state: dict[str, Any], today_tickers: list[str], as_of_date: str
+    prev_state: dict[str, Any],
+    today_tickers: list[str],
+    as_of_date: str,
+    failed_downloads: set[str] | list[str] | None = None,
 ) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     prev_date = prev_state.get("last_run_date")
     prev_active: dict[str, dict[str, Any]] = prev_state.get("active", {})
     same_day = prev_date == as_of_date
+    failed_set = set(failed_downloads) if failed_downloads else set()
 
     new_active: dict[str, dict[str, Any]] = {}
     meta: dict[str, dict[str, Any]] = {}
@@ -55,6 +59,15 @@ def update_list_state(
             }
         new_active[t] = entry
         meta[t] = dict(entry)
+
+    # Grace period: preserve active state for tickers that failed to download today
+    for t, old in prev_active.items():
+        if t not in new_active and t in failed_set:
+            new_active[t] = {
+                "first_seen": old["first_seen"],
+                "days_on_list": int(old["days_on_list"]),
+                "is_new_today": False,
+            }
 
     new_state = {"last_run_date": as_of_date, "active": new_active}
     return new_state, meta

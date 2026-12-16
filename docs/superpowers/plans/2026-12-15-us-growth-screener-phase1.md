@@ -846,7 +846,7 @@ Expected: FAIL with `ModuleNotFoundError`
 
 - [ ] **Step 3: Implement `screener/pipeline.py`**
 
-- Implement `download_ohlcv_batches(tickers: list[str], period: str = "400d", chunk_size: int = 100) -> dict[str, pd.DataFrame]` using `yfinance.download(..., group_by="ticker", threads=True, progress=False)` with retry/exception guard per chunk.
+- Implement `download_ohlcv_batches(tickers: list[str], period: str = "2y", chunk_size: int = 100) -> dict[str, pd.DataFrame]` using `yfinance.download(..., group_by="ticker", threads=True, progress=False)` with retry/exception guard per chunk.
 - In `run_pipeline`:
   1. Fetch universe (`--smoke` slices to a curated liquid seed list + first N tickers, `--limit` caps tickers).
   2. Download `^GSPC`, `^IXIC`, and universe OHLCV.
