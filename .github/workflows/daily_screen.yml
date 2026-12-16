@@ -36,6 +36,8 @@ jobs:
         run: pytest -q
 
       - name: Run daily US stock screener
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
         run: python -m screener.pipeline --out data/latest.json --state data/state.json
 
       - name: Build self-contained mobile site
@@ -60,6 +62,6 @@ jobs:
           git add data/latest.json data/state.json
           if ! git diff --cached --quiet; then
             git commit -m "chore: update daily US growth screen snapshot"
-            git pull --rebase -X ours origin "${{ github.ref_name }}"
+            git pull --rebase origin "${{ github.ref_name }}"
             git push
           fi

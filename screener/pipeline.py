@@ -3,9 +3,9 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timedelta, timezone
 import json
+import sys
 import time
 from pathlib import Path
-from statistics import median
 from typing import Any
 import pandas as pd
 import requests
@@ -197,6 +197,10 @@ def _fetch_benchmarks_with_retry() -> dict[str, pd.DataFrame]:
     return bench
 
 
+class PipelineAbortError(RuntimeError):
+    """Raised when benchmark data is missing or download failure rate exceeds threshold."""
+
+
 def run_pipeline(
     output_json: Path,
     state_path: Path,
@@ -224,8 +228,19 @@ def run_pipeline(
 
     spx_df = bench_map.get("^GSPC", pd.DataFrame())
     ixic_df = bench_map.get("^IXIC", pd.DataFrame())
+    if spx_df.empty or ixic_df.empty:
+        missing_bench = [s for s, d in (("^GSPC", spx_df), ("^IXIC", ixic_df)) if d.empty]
+        raise PipelineAbortError(f"Missing benchmark data: {', '.join(missing_bench)}")
+
+    failed_downloads_set = {t for t in stock_symbols if t not in ohlcv_map}
+    if stock_symbols and (len(failed_downloads_set) / len(stock_symbols)) > 0.2:
+        fail_rate = len(failed_downloads_set) / len(stock_symbols)
+        raise PipelineAbortError(
+            f"Too many download failures: {len(failed_downloads_set)}/{len(stock_symbols)} ({fail_rate:.1%} > 20%)"
+        )
 
     liquid_records: list[dict[str, Any]] = []
+    tech_none_tickers: set[str] = set()
     for u in universe:
         t = u["ticker"]
         df = ohlcv_map.get(t)
@@ -234,6 +249,8 @@ def run_pipeline(
         tech = compute_stock_technicals(t, df)
         if tech is not None:
             liquid_records.append(tech)
+        else:
+            tech_none_tickers.add(t)
 
     assign_rs_percentiles(liquid_records)
 
@@ -277,25 +294,12 @@ def run_pipeline(
         except Exception:
             fund_by_ticker[ticker] = _empty_fundamentals()
 
-    # Compute sector RS delta relative to the 50.0 market-wide median baseline (avoids Stage-2 survivorship bias)
-    sector_rs_lists: dict[str, list[int]] = {}
-    for tech, _ in main_candidates + near_miss_candidates:
-        if tech.get("rs_est") is None:
-            continue
-        rs_val = int(tech["rs_est"])
-        sec = fund_by_ticker.get(tech["ticker"], {}).get("sector")
-        if sec:
-            sector_rs_lists.setdefault(sec, []).append(rs_val)
-    sector_median_delta = {
-        sec: round(float(median(vals)) - 50.0, 2) for sec, vals in sector_rs_lists.items() if vals
-    }
-
-    failed_downloads_set = {t for t in stock_symbols if t not in ohlcv_map}
+    grace_tickers = failed_downloads_set | tech_none_tickers
     as_of_date = market.get("as_of") or (liquid_records[0]["as_of_date"] if liquid_records else datetime.now(timezone.utc).strftime("%Y-%m-%d"))
     prev_state = load_state(state_path)
     today_main_tickers = [t["ticker"] for t, _ in main_candidates]
     new_state, state_meta_map = update_list_state(
-        prev_state, today_main_tickers, as_of_date, failed_downloads=failed_downloads_set
+        prev_state, today_main_tickers, as_of_date, failed_downloads=grace_tickers
     )
     save_state(state_path, new_state)
 
@@ -303,9 +307,8 @@ def run_pipeline(
     for tech, tt in main_candidates:
         t = tech["ticker"]
         fund = fund_by_ticker.get(t, _empty_fundamentals())
-        s_delta = sector_median_delta.get(fund.get("sector")) if fund.get("sector") else None
         main_list.append(
-            _build_stock_record(uni_by_ticker[t], tech, tt, fund, s_delta, state_meta_map.get(t))
+            _build_stock_record(uni_by_ticker[t], tech, tt, fund, None, state_meta_map.get(t))
         )
 
     main_list.sort(
@@ -317,9 +320,8 @@ def run_pipeline(
     for tech, tt in near_miss_candidates:
         t = tech["ticker"]
         fund = fund_by_ticker.get(t, _empty_fundamentals())
-        s_delta = sector_median_delta.get(fund.get("sector")) if fund.get("sector") else None
         near_miss_watch.append(
-            _build_stock_record(uni_by_ticker[t], tech, tt, fund, s_delta, None)
+            _build_stock_record(uni_by_ticker[t], tech, tt, fund, None, None)
         )
 
     near_miss_watch.sort(
@@ -362,7 +364,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args(argv)
-    snap = run_pipeline(args.out, args.state, limit=args.limit, smoke=args.smoke)
+    try:
+        snap = run_pipeline(args.out, args.state, limit=args.limit, smoke=args.smoke)
+    except PipelineAbortError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
     stats = snap["universe_stats"]
     print(
         f"As of {snap['as_of_date']}: scanned={stats['scanned']}, "

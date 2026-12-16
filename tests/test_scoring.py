@@ -147,3 +147,26 @@ def test_zero_up_down_volume_does_not_default_to_one():
     o = score_oneil_canslim(tech, _tt_pass(), fund, None)
     assert o["letters"]["S"]["pts"] == 0
 
+
+def test_l_score_without_sector_data_uses_only_rs():
+    fund = {
+        "code_33": False,
+        "eps_accelerating_3q": False,
+        "sales_accelerating_3q": False,
+        "margin_expanding_3q": False,
+        "latest_q_eps_yoy": None,
+        "latest_q_sales_yoy": None,
+        "annual_eps_3yr_cagr": None,
+        "annual_eps_consistent_3yr": False,
+        "roe_pct": None,
+        "market_cap": None,
+        "float_shares": None,
+        "inst_ownership_pct": None,
+        "days_to_earnings": None,
+    }
+    for rs, expected_l in [(95, 10), (85, 7), (75, 4), (65, 0)]:
+        o = score_oneil_canslim(_base_tech(rs=rs), _tt_pass(), fund, sector_rs_delta=None)
+        assert o["letters"]["L"]["pts"] == expected_l
+        assert o["letters"]["L"]["sector_delta"] is None
+
+

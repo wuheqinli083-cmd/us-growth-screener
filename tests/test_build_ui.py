@@ -118,4 +118,22 @@ def test_null_market_subfields_and_table_wrap_and_deploy_order():
     wf_text = Path(".github/workflows/daily_screen.yml").read_text()
     assert wf_text.index("Deploy to GitHub Pages") < wf_text.index("Commit updated data snapshot")
     assert "git pull --rebase" in wf_text
+    assert "-X ours" not in wf_text
+    assert "SEC_USER_AGENT" in wf_text
+
+
+def test_failed_downloads_header_and_sector_rs_phase2_label():
+    snap = _sample_snapshot(empty=False)
+    snap["universe_stats"]["failed_downloads"] = 7
+    snap["main_list"][0]["oneil_letters"]["L"] = {
+        "pts": 10,
+        "max": 15,
+        "label": "RS (est.) & Industry Leader",
+        "rs_est": 94,
+        "sector_delta": None,
+    }
+    html = render_html(snap)
+    assert "7 failed" in html
+    assert "Sector RS: [UNVERIFIED — Phase 2]" in html
+
 

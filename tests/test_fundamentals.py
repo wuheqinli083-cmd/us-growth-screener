@@ -127,6 +127,15 @@ def test_sec_user_agent_header_format():
     assert "@" in ua and "(" not in ua and "/" not in ua
 
 
+def test_sec_user_agent_env_override(monkeypatch):
+    from screener.fundamentals import _get_sec_headers
+
+    monkeypatch.setenv("SEC_USER_AGENT", "CustomApp custom@example.com")
+    assert _get_sec_headers()["User-Agent"] == "CustomApp custom@example.com"
+    monkeypatch.setenv("SEC_USER_AGENT", "")
+    assert _get_sec_headers()["User-Agent"] == SEC_HEADERS["User-Agent"]
+
+
 def test_ignores_def14a_proxy_filings():
     facts = {
         "facts": {

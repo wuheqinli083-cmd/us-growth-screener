@@ -650,7 +650,8 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
       const l = letters[k] || {{}};
       const extra = k === "N" ? (l.manual_check || "Manual check")
         : (k === "I" ? (l.value != null ? fmtNum(l.value, "%") : "—")
-        : (k === "A" ? "ROE " + fmtNum(f.roe_pct, "%") : ""));
+        : (k === "A" ? "ROE " + fmtNum(f.roe_pct, "%")
+        : (k === "L" ? (l.sector_delta != null ? "Sector RS " + (l.sector_delta >= 0 ? "+" : "") + fmtNum(l.sector_delta, "") : "Sector RS: [UNVERIFIED — Phase 2]") : "")));
       return '<div class="check-item"><span><strong class="mono">' + k + '</strong> · ' + esc(l.label || k) + (extra ? ' <span class="meta">(' + esc(extra) + ')</span>' : '') + '</span><span class="mono">' + esc(l.pts) + '/' + esc(l.max) + '</span></div>';
     }}).join("");
 

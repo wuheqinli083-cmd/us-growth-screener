@@ -33,3 +33,22 @@ def test_same_day_rerun_is_idempotent(tmp_path: Path):
     save_state(p, s2_rerun)
     assert load_state(p)["last_run_date"] == "2026-12-15"
     assert load_state(tmp_path / "missing.json") == {}
+
+
+def test_failed_download_grace_period_preserves_streak():
+    s1, meta1 = update_list_state({}, ["NVDA", "PLTR", "CRWD"], "2026-12-14")
+    assert meta1["NVDA"] == {"first_seen": "2026-12-14", "days_on_list": 1, "is_new_today": True}
+
+    # Day 2: NVDA fails to download (grace period), CRWD genuinely drops off
+    s2, meta2 = update_list_state(s1, ["PLTR"], "2026-12-15", failed_downloads={"NVDA"})
+    assert "NVDA" in s2["active"]
+    assert s2["active"]["NVDA"] == {"first_seen": "2026-12-14", "days_on_list": 1, "is_new_today": False}
+    assert "NVDA" not in meta2
+    assert "CRWD" not in s2["active"]
+    assert meta2["PLTR"] == {"first_seen": "2026-12-14", "days_on_list": 2, "is_new_today": False}
+
+    # Day 3: NVDA downloads successfully and passes again -> days_on_list increments by +1
+    s3, meta3 = update_list_state(s2, ["NVDA", "PLTR"], "2026-12-16", failed_downloads=set())
+    assert meta3["NVDA"] == {"first_seen": "2026-12-14", "days_on_list": 2, "is_new_today": False}
+    assert meta3["PLTR"] == {"first_seen": "2026-12-14", "days_on_list": 3, "is_new_today": False}
+

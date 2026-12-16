@@ -2,13 +2,20 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 import math
+import os
 import time
 from typing import Any
 import requests
 
 SEC_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 SEC_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
-SEC_HEADERS = {"User-Agent": "USGrowthScreener research@us-growth-screener.org"}
+DEFAULT_SEC_USER_AGENT = "USGrowthScreener research@us-growth-screener.org"
+SEC_HEADERS = {"User-Agent": os.environ.get("SEC_USER_AGENT", "").strip() or DEFAULT_SEC_USER_AGENT}
+
+
+def _get_sec_headers() -> dict[str, str]:
+    ua = os.environ.get("SEC_USER_AGENT", "").strip() or SEC_HEADERS["User-Agent"]
+    return {"User-Agent": ua}
 
 VALID_PERIOD_FORMS = {"10-Q", "10-Q/A", "10-K", "10-K/A"}
 VALID_ANNUAL_FORMS = {"10-K", "10-K/A"}
@@ -432,7 +439,7 @@ def merge_yfinance_supplement(
 def load_sec_cik_map(session: Any | None = None) -> dict[str, str]:
     sess = session or requests.Session()
     try:
-        resp = sess.get(SEC_TICKERS_URL, headers=SEC_HEADERS, timeout=20)
+        resp = sess.get(SEC_TICKERS_URL, headers=_get_sec_headers(), timeout=20)
         resp.raise_for_status()
         raw = resp.json()
     except Exception:
@@ -462,7 +469,7 @@ def fetch_company_fundamentals(
         try:
             if isinstance(sess, requests.Session) and rate_limit_s > 0:
                 time.sleep(rate_limit_s)
-            resp = sess.get(SEC_FACTS_URL.format(cik=cik), headers=SEC_HEADERS, timeout=20)
+            resp = sess.get(SEC_FACTS_URL.format(cik=cik), headers=_get_sec_headers(), timeout=20)
             if resp.status_code == 200:
                 sec_data = extract_sec_fundamentals(resp.json())
         except Exception:
