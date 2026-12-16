@@ -45,7 +45,7 @@ A personal, phone-first daily US growth stock screener that runs unattended afte
    - Strip ETFs, test issues, preferred shares (`$`), warrants, units, rights (`W`/`U`/`R` suffixes and security name markers), and `File Creation Time:` footer rows.
    - Normalize class shares for Yahoo Finance (`BRK.B` → `BRK-B`) and deduplicate.
 2. **Stage 1 — Price & Liquidity (`yfinance`):**
-   - Download `400d` daily OHLCV in chunks of `100` tickers (plus benchmark indices `^GSPC` and `^IXIC`).
+   - Download `2y` daily OHLCV in chunks of `100` tickers (plus benchmark indices `^GSPC` and `^IXIC`).
    - Filter to liquid candidates: `Close > $10.00`, `50-day avg dollar volume > $20,000,000`, and `>= 220 trading days`.
    - Compute 50/150/200-day SMAs, 200-day SMA 1-month (`t-21`) and 4-month (`t-84`) slopes, 52-week high/low distances, 50-day Up/Down volume ratio, 10d/50d ATR & volume contraction proxy, and IBD-style weighted relative strength across the full liquid universe:
      $$\text{RawRS} = 0.40 \cdot R_{3\text{m}} + 0.20 \cdot R_{6\text{m}} + 0.20 \cdot R_{9\text{m}} + 0.20 \cdot R_{12\text{m}}$$
