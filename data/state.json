@@ -1,17 +1,17 @@
 {
   "active": {
     "A": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "ABCL": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
+      "is_new_today": false
     },
     "ABNB": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
@@ -21,1095 +21,1195 @@
       "is_new_today": false
     },
     "ACHC": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "ADP": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "ADPT": {
-      "days_on_list": 3,
-      "first_seen": "2026-12-14",
-      "is_new_today": false
-    },
-    "AER": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "AHR": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "AJG": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "ALKS": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "ALLE": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
-    "AMG": {
+    "ALRM": {
       "days_on_list": 1,
-      "first_seen": "2026-12-17",
+      "first_seen": "2026-12-18",
       "is_new_today": true
     },
     "AMGN": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "AMLX": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "AMPL": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "AMRX": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
+      "is_new_today": false
     },
     "ANET": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "ANF": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
-    "APLE": {
-      "days_on_list": 1,
-      "first_seen": "2026-12-17",
-      "is_new_today": true
-    },
     "APPN": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "ARGX": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "ARMK": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
+      "is_new_today": false
     },
     "ARQT": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "ARX": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "ATEN": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
+      "is_new_today": false
     },
     "ATEX": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "ATRC": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "AVAH": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "AVPT": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "AXGN": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "AZTA": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "BATRK": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "BAX": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "BB": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "BBIO": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "BBNX": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
+      "is_new_today": false
     },
     "BDX": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "BH": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "BIIB": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "BILL": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "BIP": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "BJRI": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "BLMN": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "BOX": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "BRKR": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "BRZE": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "BTSG": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "BWIN": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "CACI": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
+      "is_new_today": false
     },
     "CAH": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "CART": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "CCEP": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "CDNA": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "CDW": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "CERT": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "CGON": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "CHEF": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "CHKP": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "CHYM": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "CON": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "CPA": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "CPAY": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "CRAI": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "CRL": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
-    "CRWD": {
+    "CRTO": {
       "days_on_list": 1,
-      "first_seen": "2026-12-17",
+      "first_seen": "2026-12-18",
       "is_new_today": true
     },
+    "CRWD": {
+      "days_on_list": 2,
+      "first_seen": "2026-12-17",
+      "is_new_today": false
+    },
     "CSL": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
-    "CTAS": {
-      "days_on_list": 1,
-      "first_seen": "2026-12-17",
-      "is_new_today": true
-    },
     "CVLT": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "CXW": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
-    },
-    "DEO": {
-      "days_on_list": 3,
-      "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "DGX": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "DHT": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "DIS": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "DLTR": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
-    "DRH": {
+    "DOCU": {
       "days_on_list": 1,
-      "first_seen": "2026-12-17",
+      "first_seen": "2026-12-18",
       "is_new_today": true
     },
     "DUOL": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "EAT": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
+      "is_new_today": false
+    },
+    "ECO": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
       "is_new_today": true
     },
     "ENR": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "ENTG": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "ETON": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "EW": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "EWTX": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "EXEL": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "EXLS": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
-    "EXPD": {
-      "days_on_list": 1,
-      "first_seen": "2026-12-17",
-      "is_new_today": true
-    },
     "EXPO": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "FIGS": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "FLYW": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "FRHC": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "FRO": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "FROG": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "FTRE": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "FWONA": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "G": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "GCT": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "GDYN": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "GEN": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
+      "is_new_today": false
     },
     "GEO": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "GH": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "GKOS": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "GMAB": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "GRDN": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
+    },
+    "GSAT": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
+    "GTLB": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
     },
     "HAE": {
-      "days_on_list": 3,
-      "first_seen": "2026-12-14",
-      "is_new_today": false
-    },
-    "HAS": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "HNGE": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "HNI": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "HUM": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
+    "HURN": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "IBN": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "IBTA": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "ICLR": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "IDXX": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
+    "ILMN": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
+    "INSW": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
+    "IOT": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "IPAR": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "IQV": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "JOYY": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "KNSA": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "KNTK": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "KOD": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "KYMR": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "LFST": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "LH": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "LIFE": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "LIND": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "LIVN": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "LNG": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "LOAR": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
+    "LPG": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "MA": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "MANE": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
+      "is_new_today": false
     },
     "MBX": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "MCK": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "MGNI": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "MOH": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "MRNA": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
+      "is_new_today": false
     },
     "MSGK": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "MSI": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "NAVN": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "NDAQ": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "NEO": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "NET": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "NSIT": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
+      "is_new_today": false
     },
     "NTAP": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
+      "is_new_today": false
     },
     "NTSK": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "NUE": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "OKTA": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "ONC": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "ORKA": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "OSW": {
-      "days_on_list": 3,
-      "first_seen": "2026-12-14",
-      "is_new_today": false
-    },
-    "OUT": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "P": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "PACS": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
-    },
-    "PAG": {
-      "days_on_list": 3,
-      "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "PANW": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "PAY": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "PCOR": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "PCTY": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "PD": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "PGNY": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "PI": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
-    },
-    "PK": {
-      "days_on_list": 1,
-      "first_seen": "2026-12-17",
-      "is_new_today": true
     },
     "PLMR": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
+    },
+    "PLTR": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
+    "PLUS": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
     },
     "PRCH": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "PRGO": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "PRVA": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "PTC": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "PTGX": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "PVH": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "PVLA": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "QLYS": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "RAL": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "RBRK": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
+      "is_new_today": false
+    },
+    "REAL": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
       "is_new_today": true
     },
     "REGN": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "RELX": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "RELY": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "REPL": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
-    "RHP": {
-      "days_on_list": 1,
-      "first_seen": "2026-12-17",
-      "is_new_today": true
-    },
     "RLAY": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "ROIV": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
+    },
+    "ROP": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
     },
     "RPD": {
-      "days_on_list": 3,
-      "first_seen": "2026-12-14",
-      "is_new_today": false
-    },
-    "RPRX": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "RSKD": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "RVTY": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "RXO": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "RYTM": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "S": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "SAIC": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "SAIL": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "SEZL": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "SG": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "SGRY": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "SHOP": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "SIRI": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "SKWD": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "SLDE": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "SLGL": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "SLN": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "SMA": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "SN": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "SONO": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "SYNA": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
+      "is_new_today": false
     },
     "SYRE": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "TBBB": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "TENB": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "TFX": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "TGLS": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "TGT": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "TGTX": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "THC": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "TLN": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "TMO": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "TPC": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "TRGP": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
+      "is_new_today": false
+    },
+    "TRMD": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
       "is_new_today": true
     },
     "TXN": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
+      "is_new_today": false
     },
     "U": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
+      "is_new_today": false
     },
     "UFPT": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "UNFI": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "UPBD": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "URI": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "USFD": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "V": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "VAC": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "VCEL": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "VERX": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
+    "VIA": {
+      "days_on_list": 1,
+      "first_seen": "2026-12-18",
+      "is_new_today": true
+    },
     "VLTO": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "VOR": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "VRDN": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "VRNS": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "VRSN": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "VSTS": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "VTRS": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "WAT": {
-      "days_on_list": 3,
-      "first_seen": "2026-12-14",
-      "is_new_today": false
-    },
-    "WELL": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "WMG": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "WWW": {
-      "days_on_list": 1,
+      "days_on_list": 2,
       "first_seen": "2026-12-17",
-      "is_new_today": true
+      "is_new_today": false
     },
     "XERS": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "XMTR": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "XNCR": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
     "ZETA": {
-      "days_on_list": 2,
+      "days_on_list": 3,
       "first_seen": "2026-12-16",
       "is_new_today": false
     },
     "ZIM": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
-    "ZLAB": {
-      "days_on_list": 2,
-      "first_seen": "2026-12-16",
-      "is_new_today": false
-    },
     "ZS": {
-      "days_on_list": 3,
+      "days_on_list": 4,
       "first_seen": "2026-12-14",
       "is_new_today": false
     }
   },
-  "last_run_date": "2026-12-17"
+  "last_run_date": "2026-12-18"
 }
