@@ -170,3 +170,77 @@ def test_l_score_without_sector_data_uses_only_rs():
         assert o["letters"]["L"]["sector_delta"] is None
 
 
+def test_badge_dead_zone_resolved_cleanly():
+    fund = {
+        "code_33": False,
+        "annual_eps_consistent_3yr": True,
+        "roe_pct": 20.0,
+        "inst_ownership_pct": 50.0,
+        "days_to_earnings": None,
+    }
+    # PLMR case: Minervini 72 / O'Neil 76 -> O'Neil Pick, independent is_split=False
+    rec_plmr = classify_stock_recommendation(
+        {"score": 72, "code_33": False},
+        {"score": 76, "letters": {"A": {"pts": 18}, "C": {"pts": 18}}},
+        fund,
+    )
+    assert rec_plmr["badge"] == "O'Neil Pick"
+    assert rec_plmr["is_split"] is False
+
+    # Symmetric case: Minervini 76 / O'Neil 72 -> Minervini Pick, independent is_split=False
+    rec_sym = classify_stock_recommendation(
+        {"score": 76, "code_33": False},
+        {"score": 72, "letters": {"A": {"pts": 18}, "C": {"pts": 18}}},
+        fund,
+    )
+    assert rec_sym["badge"] == "Minervini Pick"
+    assert rec_sym["is_split"] is False
+
+    # Boundary checks
+    rec_both = classify_stock_recommendation(
+        {"score": 75, "code_33": False},
+        {"score": 75, "letters": {"A": {"pts": 18}, "C": {"pts": 18}}},
+        fund,
+    )
+    assert rec_both["badge"] == "Both Recommend"
+
+    rec_neither = classify_stock_recommendation(
+        {"score": 74, "code_33": False},
+        {"score": 74, "letters": {"A": {"pts": 18}, "C": {"pts": 18}}},
+        fund,
+    )
+    assert rec_neither["badge"] == "Stage 2 Only"
+
+
+def test_none_up_down_volume_ratio_awards_zero_points():
+    fund = {
+        "code_33": False,
+        "eps_accelerating_3q": False,
+        "sales_accelerating_3q": False,
+        "margin_expanding_3q": False,
+        "latest_q_eps_yoy": None,
+        "latest_q_sales_yoy": None,
+        "annual_eps_3yr_cagr": None,
+        "annual_eps_consistent_3yr": False,
+        "roe_pct": None,
+        "market_cap": None,
+        "float_shares": None,
+        "inst_ownership_pct": None,
+        "days_to_earnings": None,
+    }
+    tech_none = _base_tech(rs=85, up_down=None, atr_r=1.0, vol_dry=1.0)
+    tech_zero = _base_tech(rs=85, up_down=0.0, atr_r=1.0, vol_dry=1.0)
+    tech_one = _base_tech(rs=85, up_down=1.0, atr_r=1.0, vol_dry=1.0)
+
+    m_none = score_minervini_sepa(tech_none, _tt_pass(), fund)
+    m_zero = score_minervini_sepa(tech_zero, _tt_pass(), fund)
+    m_one = score_minervini_sepa(tech_one, _tt_pass(), fund)
+    assert m_none["score"] == m_zero["score"]
+    assert m_none["score"] == m_one["score"] - 2
+
+    o_none = score_oneil_canslim(tech_none, _tt_pass(), fund, None)
+    assert o_none["letters"]["S"]["pts"] == 0
+    assert o_none["letters"]["S"]["up_down"] is None
+
+
+

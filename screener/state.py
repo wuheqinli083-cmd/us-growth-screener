@@ -27,6 +27,7 @@ def update_list_state(
     today_tickers: list[str],
     as_of_date: str,
     failed_downloads: set[str] | list[str] | None = None,
+    max_grace_days: int = 2,
 ) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     prev_date = prev_state.get("last_run_date")
     prev_active: dict[str, dict[str, Any]] = prev_state.get("active", {})
@@ -60,14 +61,18 @@ def update_list_state(
         new_active[t] = entry
         meta[t] = dict(entry)
 
-    # Grace period: preserve active state for tickers that failed to download today
+    # Bounded grace period: preserve active state strictly for failed downloads up to max_grace_days
     for t, old in prev_active.items():
         if t not in new_active and t in failed_set:
-            new_active[t] = {
-                "first_seen": old["first_seen"],
-                "days_on_list": int(old["days_on_list"]),
-                "is_new_today": False,
-            }
+            prev_grace = int(old.get("grace_days", 0))
+            next_grace = max(1, prev_grace) if same_day else prev_grace + 1
+            if next_grace <= max_grace_days:
+                new_active[t] = {
+                    "first_seen": old["first_seen"],
+                    "days_on_list": int(old["days_on_list"]),
+                    "is_new_today": False,
+                    "grace_days": next_grace,
+                }
 
     new_state = {"last_run_date": as_of_date, "active": new_active}
     return new_state, meta

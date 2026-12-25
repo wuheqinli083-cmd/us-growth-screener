@@ -71,8 +71,10 @@ def score_minervini_sepa(tech: dict[str, Any], tt: dict[str, Any], fund: dict[st
     fund_pts = q_eps_pts + q_sales_pts + accel_pts
 
     # 3. Supply demand, tightness proxy & nimble cap (25 pts)
-    up_down = tech["up_down_vol_ratio_50d"] if tech.get("up_down_vol_ratio_50d") is not None else 1.0
-    if up_down >= 1.5:
+    up_down = tech.get("up_down_vol_ratio_50d")
+    if up_down is None:
+        vol_pts = 0
+    elif up_down >= 1.5:
         vol_pts = 8
     elif up_down >= 1.2:
         vol_pts = 5
@@ -137,8 +139,17 @@ def score_oneil_canslim(
     n_pts = 10 if (pct_high is not None and pct_high <= 5.0) else (7 if (pct_high is not None and pct_high <= 15.0) else (4 if (pct_high is not None and pct_high <= 25.0) else 0))
 
     # S: Supply & demand (15 pts)
-    up_down = tech["up_down_vol_ratio_50d"] if tech.get("up_down_vol_ratio_50d") is not None else 1.0
-    s_vol = 9 if up_down >= 1.5 else (6 if up_down >= 1.2 else (3 if up_down >= 1.0 else 0))
+    up_down = tech.get("up_down_vol_ratio_50d")
+    if up_down is None:
+        s_vol = 0
+    elif up_down >= 1.5:
+        s_vol = 9
+    elif up_down >= 1.2:
+        s_vol = 6
+    elif up_down >= 1.0:
+        s_vol = 3
+    else:
+        s_vol = 0
     flt = fund.get("float_shares")
     s_flt = 6 if (flt is not None and flt < 1e8) else (4 if (flt is not None and flt < 3e8) else (2 if (flt is not None and flt < 1e9) else 0))
     s_pts = s_vol + s_flt
@@ -181,9 +192,9 @@ def classify_stock_recommendation(
 
     if m_score >= 75 and o_score >= 75:
         badge = "Both Recommend"
-    elif m_score >= 75 and (diff >= 15 or o_score < 65):
+    elif m_score >= 75:
         badge = "Minervini Pick"
-    elif o_score >= 75 and (-diff >= 15 or m_score < 65):
+    elif o_score >= 75:
         badge = "O'Neil Pick"
     else:
         badge = "Stage 2 Only"

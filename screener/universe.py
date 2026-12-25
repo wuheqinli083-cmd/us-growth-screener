@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 from typing import Any
 import requests
@@ -111,7 +112,8 @@ def fetch_us_common_universe(session: Any | None = None) -> list[dict[str, str]]
     sess = session or requests.Session()
     req_kwargs: dict[str, Any] = {"timeout": 20}
     if isinstance(sess, requests.Session):
-        req_kwargs["headers"] = {"User-Agent": "USGrowthScreener research@us-growth-screener.org"}
+        ua = os.environ.get("SEC_USER_AGENT", "").strip() or "USGrowthScreener research@example.org"
+        req_kwargs["headers"] = {"User-Agent": ua}
     r_nasdaq = sess.get(NASDAQ_LISTED_URL, **req_kwargs)
     r_nasdaq.raise_for_status()
     r_other = sess.get(OTHER_LISTED_URL, **req_kwargs)

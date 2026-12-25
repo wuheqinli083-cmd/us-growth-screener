@@ -2,13 +2,17 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timedelta, timezone
+import inspect
 import json
+import logging
 import sys
 import time
 from pathlib import Path
 from typing import Any
 import pandas as pd
 import requests
+
+logger = logging.getLogger(__name__)
 
 from screener.fundamentals import fetch_company_fundamentals, load_sec_cik_map
 from screener.market import analyze_market_direction
@@ -240,7 +244,6 @@ def run_pipeline(
         )
 
     liquid_records: list[dict[str, Any]] = []
-    tech_none_tickers: set[str] = set()
     for u in universe:
         t = u["ticker"]
         df = ohlcv_map.get(t)
@@ -249,8 +252,6 @@ def run_pipeline(
         tech = compute_stock_technicals(t, df)
         if tech is not None:
             liquid_records.append(tech)
-        else:
-            tech_none_tickers.add(t)
 
     assign_rs_percentiles(liquid_records)
 
@@ -284,24 +285,71 @@ def run_pipeline(
     market = analyze_market_direction(spx_df, ixic_df, breadth)
 
     # Stage 2 fundamentals ONLY for 8/8 and 7/8 candidates
-    stage2_tickers = [t["ticker"] for t, _ in main_candidates] + [t["ticker"] for t, _ in near_miss_candidates]
+    stage2_pairs = list(main_candidates) + list(near_miss_candidates)
+    stage2_tickers = [t["ticker"] for t, _ in stage2_pairs]
+    tech_by_ticker = {t["ticker"]: t for t, _ in stage2_pairs}
     cik_map = load_sec_cik_map(session=session) if stage2_tickers else {}
+
+    fetch_params = inspect.signature(fetch_company_fundamentals).parameters
+    accepts_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in fetch_params.values())
+    accepts_close = accepts_var_kw or "close_price" in fetch_params
+    accepts_runtime = accepts_var_kw or "runtime_state" in fetch_params
+    yf_runtime_state: dict[str, Any] = {}
+
+    info_attempted = len(stage2_tickers)
+    info_succeeded = 0
+    info_failed = 0
+    info_errors: dict[str, int] = {}
 
     fund_by_ticker: dict[str, dict[str, Any]] = {}
     for ticker in stage2_tickers:
+        t_close = tech_by_ticker[ticker].get("close")
+        kwargs: dict[str, Any] = {"session": session}
+        if accepts_close:
+            kwargs["close_price"] = t_close
+        if accepts_runtime:
+            kwargs["runtime_state"] = yf_runtime_state
         try:
-            fund_by_ticker[ticker] = fetch_company_fundamentals(ticker, cik_map, session=session)
-        except Exception:
+            fund = fetch_company_fundamentals(ticker, cik_map, **kwargs)
+        except Exception as exc:
+            err_key = type(exc).__name__
+            logger.warning("Fundamentals fetch failed for %s: %s", ticker, err_key)
+            info_errors[err_key] = info_errors.get(err_key, 0) + 1
+            info_failed += 1
             fund_by_ticker[ticker] = _empty_fundamentals()
+            continue
 
-    grace_tickers = failed_downloads_set | tech_none_tickers
+        if fund.get("market_cap") is None and fund.get("shares_outstanding") and t_close and t_close > 0:
+            fund["market_cap"] = round(float(fund["shares_outstanding"]) * float(t_close), 2)
+
+        meta = fund.get("_info_meta")
+        if isinstance(meta, dict):
+            ok = bool(meta.get("ok"))
+            err_name = meta.get("error")
+        else:
+            ok = any(
+                fund.get(k) is not None
+                for k in ("sector", "industry", "market_cap", "float_shares", "inst_ownership_pct")
+            )
+            err_name = None if ok else "EmptyInfo"
+
+        if ok:
+            info_succeeded += 1
+        else:
+            info_failed += 1
+            if err_name:
+                info_errors[str(err_name)] = info_errors.get(str(err_name), 0) + 1
+
+        fund_by_ticker[ticker] = fund
+
+    info_coverage_pct = round((info_succeeded / info_attempted) * 100.0, 1) if info_attempted else 100.0
+
     as_of_date = market.get("as_of") or (liquid_records[0]["as_of_date"] if liquid_records else datetime.now(timezone.utc).strftime("%Y-%m-%d"))
     prev_state = load_state(state_path)
     today_main_tickers = [t["ticker"] for t, _ in main_candidates]
     new_state, state_meta_map = update_list_state(
-        prev_state, today_main_tickers, as_of_date, failed_downloads=grace_tickers
+        prev_state, today_main_tickers, as_of_date, failed_downloads=failed_downloads_set
     )
-    save_state(state_path, new_state)
 
     main_list: list[dict[str, Any]] = []
     for tech, tt in main_candidates:
@@ -342,6 +390,11 @@ def run_pipeline(
                 "passed_stage2": stage2_count,
                 "near_miss": len(near_miss_watch),
                 "failed_downloads": len(failed_downloads_set),
+                "info_attempted": info_attempted,
+                "info_succeeded": info_succeeded,
+                "info_failed": info_failed,
+                "info_coverage_pct": info_coverage_pct,
+                "info_errors": info_errors,
             },
             "market": market,
             "main_list": main_list,
@@ -352,12 +405,14 @@ def run_pipeline(
 
     output_json.parent.mkdir(parents=True, exist_ok=True)
     tmp_out = output_json.with_suffix(".tmp")
-    tmp_out.write_text(json.dumps(snapshot, indent=2, allow_nan=False), encoding="utf-8")
+    tmp_out.write_text(json.dumps(snapshot, separators=(",", ":"), allow_nan=False), encoding="utf-8")
     tmp_out.replace(output_json)
+    save_state(state_path, new_state)
     return snapshot
 
 
 def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser(description="Run US Growth Stock Screener pipeline.")
     parser.add_argument("--out", type=Path, default=Path("data/latest.json"))
     parser.add_argument("--state", type=Path, default=Path("data/state.json"))
@@ -372,8 +427,12 @@ def main(argv: list[str] | None = None) -> int:
     stats = snap["universe_stats"]
     print(
         f"As of {snap['as_of_date']}: scanned={stats['scanned']}, "
-        f"main={stats['passed_stage2']}, near_miss={stats['near_miss']}"
+        f"main={stats['passed_stage2']}, near_miss={stats['near_miss']}, "
+        f"info={stats.get('info_succeeded', 0)}/{stats.get('info_attempted', 0)} "
+        f"({stats.get('info_coverage_pct', 0.0)}%)"
     )
+    if stats.get("info_errors"):
+        logger.warning("Metadata .info errors summary: %s", stats["info_errors"])
     return 0
 
 

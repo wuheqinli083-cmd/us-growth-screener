@@ -255,12 +255,10 @@ def test_failed_downloads_count_and_grace_period_in_state(monkeypatch, tmp_path:
         "first_seen": "2026-12-10",
         "days_on_list": 3,
         "is_new_today": False,
+        "grace_days": 1,
     }
-    assert saved_state["active"]["GRACE_TECH"] == {
-        "first_seen": "2026-12-11",
-        "days_on_list": 2,
-        "is_new_today": False,
-    }
+    assert "GRACE_TECH" not in saved_state["active"]
+    assert "\n" not in out_json.read_text(encoding="utf-8")
     # Confirm no +5 sector bonus appears in pipeline output
     for rec in snap["main_list"]:
         assert rec["oneil_letters"]["L"]["sector_delta"] is None
@@ -328,5 +326,39 @@ def test_main_aborts_on_missing_benchmark_without_overwriting_files(monkeypatch,
     assert "^IXIC" in captured.err
     assert out_json.read_text(encoding="utf-8") == out_sentinel
     assert state_json.read_text(encoding="utf-8") == state_sentinel
+
+
+def test_state_not_saved_when_output_replace_fails(monkeypatch, tmp_path: Path):
+    import pytest
+
+    universe = [{"ticker": "WIN", "raw_symbol": "WIN", "name": "Win Corp", "exchange": "NASDAQ"}]
+    monkeypatch.setattr(pipeline_mod, "fetch_us_common_universe", lambda session=None: universe)
+    prices = {
+        "^GSPC": _df(270, 5000, 6000, 1e9),
+        "^IXIC": _df(270, 15000, 19000, 2e9),
+        "WIN": _df(270, 40, 160, 2_000_000),
+    }
+    monkeypatch.setattr(pipeline_mod, "download_ohlcv_batches", lambda tickers: {t: prices[t] for t in tickers if t in prices})
+    monkeypatch.setattr(pipeline_mod, "load_sec_cik_map", lambda session=None: {})
+    monkeypatch.setattr(pipeline_mod, "fetch_company_fundamentals", lambda ticker, cik_map, session=None: pipeline_mod._empty_fundamentals())
+
+    out_json = tmp_path / "latest.json"
+    state_json = tmp_path / "state.json"
+    state_sentinel = '{"sentinel": "state"}'
+    state_json.write_text(state_sentinel, encoding="utf-8")
+
+    orig_replace = Path.replace
+
+    def fail_latest_replace(self: Path, target: Path):
+        if Path(target) == out_json:
+            raise OSError("disk full")
+        return orig_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", fail_latest_replace)
+    with pytest.raises(OSError, match="disk full"):
+        pipeline_mod.run_pipeline(out_json, state_json)
+
+    assert state_json.read_text(encoding="utf-8") == state_sentinel
+
 
 

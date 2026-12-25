@@ -30,8 +30,7 @@ def count_distribution_days(df: pd.DataFrame, window: int = 25) -> dict[str, Any
     dates = [_fmt_date(idx) for idx in tail.index]
 
     active_dates: list[str] = []
-    start_i = 1 if len(tail) == window + 1 else 1
-    for i in range(start_i, len(closes)):
+    for i in range(1, len(closes)):
         ret = (closes[i] / closes[i - 1]) - 1.0 if closes[i - 1] > 0 else 0.0
         if ret <= -0.002 and vols[i] > vols[i - 1]:
             expired = any(closes[j] >= closes[i] * 1.05 for j in range(i + 1, len(closes)))

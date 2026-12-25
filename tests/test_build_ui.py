@@ -104,6 +104,7 @@ def test_github_workflow_valid_yaml():
     assert wf.exists()
     parsed = yaml.safe_load(wf.read_text())
     assert "schedule" in parsed[True] or "schedule" in parsed.get("on", {})
+    assert "timeout-minutes" in parsed["jobs"]["screen-and-deploy"]
 
 
 def test_null_market_subfields_and_table_wrap_and_deploy_order():
@@ -135,5 +136,116 @@ def test_failed_downloads_header_and_sector_rs_phase2_label():
     html = render_html(snap)
     assert "7 failed" in html
     assert "Sector RS: [UNVERIFIED — Phase 2]" in html
+
+
+def test_inline_js_syntax_and_embedded_json_schema(tmp_path: Path):
+    import re
+    import subprocess
+
+    snap = _sample_snapshot(empty=False)
+    stock = snap["main_list"][0]
+    stock["pct_from_52w_high"] = 2.1
+    stock["price_source"] = "Yahoo Finance"
+    stock["trend_template"]["passed_all"] = True
+    stock["trend_template"]["meets_2013_low_30pct"] = True
+    stock["trend_template"]["within_15pct_high"] = True
+    stock["fundamentals"]["annual_eps"] = [{"fy": "2026", "period_end": "2026-09-30", "eps": 2.95, "eps_yoy_pct": 48.0}]
+    stock["fundamentals"]["annual_eps_3yr_cagr"] = 41.2
+    stock["fundamentals"]["market_cap"] = 3e12
+    stock["fundamentals"]["float_shares"] = 2e10
+    stock["fundamentals"]["days_to_earnings"] = 12
+    snap["main_list"].append(
+        {
+            **stock,
+            "ticker": "PLMR",
+            "name": "Palomar Holdings",
+            "minervini_score": 72,
+            "oneil_score": 76,
+            "badge": "O'Neil Pick",
+            "is_split": False,
+        }
+    )
+
+    html = render_html(snap)
+
+    # (a) Extract executable inline <script> and validate syntax with node --check
+    scripts = re.findall(r"<script\b([^>]*)>(.*?)</script>", html, re.S | re.I)
+    exec_scripts = [body for attrs, body in scripts if "application/json" not in attrs.lower() and "src=" not in attrs.lower()]
+    assert len(exec_scripts) == 1
+    js_file = tmp_path / "inline.js"
+    js_file.write_text(exec_scripts[0], encoding="utf-8")
+    proc = subprocess.run(["node", "--check", str(js_file)], capture_output=True, text=True)
+    assert proc.returncode == 0, f"node --check failed: {proc.stderr}"
+
+    # Verify PLMR ("O'Neil Pick") is included by the O'Neil filter predicate in runtime JS
+    m_oneil = re.search(r'\["oneil",\s*"O\'Neil",\s*(\(s\)\s*=>[^\]]+)\]', exec_scripts[0])
+    assert m_oneil is not None, "Could not find O'Neil filter predicate in inline JS"
+    js_check = (
+        f"const fn = ({m_oneil.group(1)});"
+        'if (!fn({badge: "O\'Neil Pick"})) process.exit(3);'
+        'if (!fn({badge: "Both Recommend"})) process.exit(4);'
+        'if (fn({badge: "Minervini Pick"})) process.exit(5);'
+    )
+    proc_filter = subprocess.run(["node", "-e", js_check], capture_output=True, text=True)
+    assert proc_filter.returncode == 0, f"O'Neil filter check failed: rc={proc_filter.returncode} {proc_filter.stderr}"
+
+    # (b) Parse embedded <script id="screener-data"> JSON and validate trimmed schema
+    m_data = re.search(r'<script id="screener-data" type="application/json">(.*?)</script>', html, re.S)
+    assert m_data is not None
+    embedded = json.loads(m_data.group(1))
+    assert set(embedded.keys()) == {
+        "generated_at_hkt", "as_of_date", "universe_stats", "market", "main_list", "near_miss_watch", "disclaimer"
+    }
+    nvda = embedded["main_list"][0]
+    assert nvda["name"] == "NVIDIA</script> Corp"  # XSS-safe round-trip
+    for removed in ("industry", "pct_from_52w_high", "pct_above_52w_low", "price_source", "price_as_of"):
+        assert removed not in nvda
+    assert "failed_rules" not in nvda["trend_template"]
+    assert "passed_all" not in nvda["trend_template"]
+    assert "meets_2013_low_30pct" not in nvda["trend_template"]
+    assert "within_15pct_high" not in nvda["trend_template"]
+    assert "form" not in nvda["fundamentals"]["quarters"][0]
+    for removed_f in ("market_cap", "float_shares", "inst_ownership_pct", "days_to_earnings"):
+        assert removed_f not in nvda["fundamentals"]
+    assert nvda["minervini_breakdown"] == [{"label": "Stage 2 Trend & RS Velocity", "pts": 35, "max": 35}]
+    assert nvda["fundamentals"]["annual_eps"] == [{"fy": "2026", "eps": 2.95, "eps_yoy_pct": 48.0}]
+    assert nvda["fundamentals"]["annual_eps_3yr_cagr"] == 41.2
+    assert embedded["main_list"][1]["badge"] == "O'Neil Pick"
+
+
+def test_degradation_banner_and_mobile_ux_features():
+    # Banner shown when explicit info_coverage_pct < 50
+    snap_low = _sample_snapshot(empty=False)
+    snap_low["universe_stats"].update({"info_attempted": 100, "info_succeeded": 12, "info_coverage_pct": 12.0})
+    html_low = render_html(snap_low)
+    assert 'id="degradation-banner"' in html_low
+    assert "12/100" in html_low
+
+    # Banner shown when legacy snapshot lacks info_attempted and metadata is missing
+    snap_legacy = _sample_snapshot(empty=False)
+    snap_legacy["main_list"][0]["sector"] = None
+    snap_legacy["main_list"][0]["fundamentals"]["inst_ownership_pct"] = None
+    html_legacy = render_html(snap_legacy)
+    assert 'id="degradation-banner"' in html_legacy
+
+    # Banner hidden when coverage >= 50 or empty
+    snap_ok = _sample_snapshot(empty=False)
+    snap_ok["universe_stats"].update({"info_attempted": 100, "info_succeeded": 88, "info_coverage_pct": 88.0})
+    html_ok = render_html(snap_ok)
+    assert 'id="degradation-banner"' not in html_ok
+    assert 'id="degradation-banner"' not in render_html(_sample_snapshot(empty=True))
+
+    # Mobile UX essentials
+    assert 'rel="icon" type="image/svg+xml" href="data:image/svg+xml,' in html_ok
+    assert 'id="ticker-search"' in html_ok
+    assert 'id="legend-btn"' in html_ok
+    assert 'id="legend-backdrop"' in html_ok
+    assert "(T)" in html_ok
+    assert "Manual check" in html_ok
+    assert "[UNVERIFIED — Phase 2]" in html_ok
+    assert "BATCH_SIZE = 40" in html_ok
+    assert "Show more (" in html_ok
+    assert 'document.body.style.overflow = anyOpen ? "hidden" : ""' in html_ok
+
 
 

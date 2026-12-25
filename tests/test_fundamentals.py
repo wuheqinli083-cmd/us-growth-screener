@@ -243,3 +243,212 @@ def test_sec_negative_equity_not_overwritten_by_yahoo():
     assert merged["latest_q_eps_yoy"] is None
     assert merged["fundamental_source"] == "SEC EDGAR"
 
+
+def test_yf_quarterly_fallback_computes_yoy_and_turnaround():
+    import pandas as pd
+
+    # 7 quarters descending: Q0..Q2 compare against Q4..Q6 (1 year prior)
+    dates = pd.to_datetime([
+        "2026-09-30", "2026-06-30", "2026-03-31", "2025-12-31",
+        "2025-09-30", "2025-06-30", "2025-03-31",
+    ])
+    df = pd.DataFrame(
+        {
+            dates[0]: [140.0, 28.0, 0.40],   # vs Q4: rev +40%, eps turnaround (-0.20->0.40 = +300%), margin 20%
+            dates[1]: [125.0, 20.0, 1.25],   # vs Q5: rev +25%, eps +25%, margin 16%
+            dates[2]: [110.0, 13.2, 1.10],   # vs Q6: rev +10%, eps +10%, margin 12%
+            dates[3]: [105.0, 10.5, 0.95],
+            dates[4]: [100.0, 8.0, -0.20],
+            dates[5]: [100.0, 8.0, 1.00],
+            dates[6]: [100.0, 8.0, 1.00],
+        },
+        index=["Total Revenue", "Net Income", "Diluted EPS"],
+    )
+    merged = merge_yfinance_supplement(None, {}, yf_quarterly=df)
+    qs = merged["quarters"]
+    assert len(qs) == 7
+    assert qs[0]["eps_yoy_pct"] == 300.0
+    assert qs[0]["turnaround"] is True
+    assert qs[0]["revenue_yoy_pct"] == 40.0
+    assert qs[1]["eps_yoy_pct"] == 25.0
+    assert qs[1]["revenue_yoy_pct"] == 25.0
+    assert qs[2]["eps_yoy_pct"] == 10.0
+    assert qs[2]["revenue_yoy_pct"] == 10.0
+    assert qs[3]["eps_yoy_pct"] is None
+    assert merged["latest_q_eps_yoy"] == 300.0
+    assert merged["latest_q_sales_yoy"] == 40.0
+    assert merged["eps_accelerating_3q"] is True
+    assert merged["sales_accelerating_3q"] is True
+    assert merged["margin_expanding_3q"] is True
+    assert merged["code_33"] is True
+    assert merged["fundamental_source"] == "Yahoo Finance"
+
+
+def test_sec_shares_outstanding_market_cap_fallback():
+    facts = {
+        "facts": {
+            "dei": {
+                "EntityCommonStockSharesOutstanding": {
+                    "units": {
+                        "shares": [
+                            {"end": "2026-10-29", "val": 1_000_000_000, "form": "10-Q", "filed": "2026-11-04"},
+                        ]
+                    }
+                }
+            },
+            "us-gaap": {
+                "CommonStockSharesOutstanding": {
+                    "units": {
+                        "shares": [
+                            {"end": "2026-09-30", "val": 990_000_000, "form": "10-Q", "filed": "2026-11-04"},
+                        ]
+                    }
+                }
+            },
+        }
+    }
+    sec = extract_sec_fundamentals(facts)
+    assert sec["shares_outstanding"] == 1_000_000_000
+
+    merged_fallback = merge_yfinance_supplement(sec, {}, close_price=125.50)
+    assert merged_fallback["market_cap"] == 125_500_000_000.0
+
+    # Prefer Yahoo marketCap when available
+    merged_yf = merge_yfinance_supplement(sec, {"marketCap": 130_000_000_000.0}, close_price=125.50)
+    assert merged_yf["market_cap"] == 130_000_000_000.0
+
+
+def test_parse_yahoo_quote_page_html_extracts_metadata():
+    import json
+    from screener.fundamentals import _parse_yahoo_quote_page_html
+
+    quote_summary_body = {
+        "quoteSummary": {
+            "result": [
+                {
+                    "summaryProfile": {"sector": "Technology", "industry": "Computer Hardware"},
+                    "summaryDetail": {"marketCap": {"raw": 296318369792, "fmt": "296.32B"}},
+                    "defaultKeyStatistics": {
+                        "floatShares": {"raw": 1057442486},
+                        "heldPercentInstitutions": {"raw": 0.7315},
+                        "earningsQuarterlyGrowth": {"raw": 0.829},
+                    },
+                    "financialData": {
+                        "revenueGrowth": {"raw": 0.585},
+                        "returnOnEquity": {"raw": 0.3352},
+                    },
+                    "calendarEvents": {
+                        "earnings": {"earningsDate": [{"raw": 1893456000, "fmt": "2030-01-01"}]}
+                    },
+                }
+            ]
+        }
+    }
+    quote_v7_body = {
+        "quoteResponse": {
+            "result": [
+                {"symbol": "BTC-USD", "marketCap": {"raw": 9999}},
+                {"symbol": "ANET", "marketCap": {"raw": 296318369792}, "earningsTimestampStart": {"raw": 1893456000}},
+            ]
+        }
+    }
+    html_fixture = (
+        f'<script type="application/json" data-sveltekit-fetched '
+        f'data-url="https://query1.finance.yahoo.com/v10/finance/quoteSummary/ANET?modules=summaryProfile">'
+        f'{json.dumps({"body": json.dumps(quote_summary_body)})}</script>'
+        f'<script type="application/json" data-sveltekit-fetched '
+        f'data-url="https://query1.finance.yahoo.com/v7/finance/quote?symbols=ANET">'
+        f'{json.dumps({"body": json.dumps(quote_v7_body)})}</script>'
+    )
+    parsed = _parse_yahoo_quote_page_html(html_fixture, ticker="ANET")
+    assert parsed["sector"] == "Technology"
+    assert parsed["industry"] == "Computer Hardware"
+    assert parsed["marketCap"] == 296318369792
+    assert parsed["floatShares"] == 1057442486
+    assert parsed["heldPercentInstitutions"] == 0.7315
+    assert parsed["earningsQuarterlyGrowth"] == 0.829
+    assert parsed["revenueGrowth"] == 0.585
+    assert parsed["returnOnEquity"] == 0.3352
+    assert parsed["earningsTimestamp"] == 1893456000
+    assert parsed["earningsTimestampStart"] == 1893456000
+
+
+def test_fetch_company_fundamentals_resilience_and_fallbacks(monkeypatch):
+    import screener.fundamentals as fund_mod
+
+    sleeps = []
+    monkeypatch.setattr(fund_mod.time, "sleep", lambda s: sleeps.append(s))
+
+    # 1. Transient error retries then succeeds
+    class TransientTicker:
+        def __init__(self):
+            self.calls = 0
+
+        @property
+        def info(self):
+            self.calls += 1
+            if self.calls == 1:
+                raise ConnectionError("temporary reset")
+            return {"sector": "Technology", "marketCap": 5e10, "heldPercentInstitutions": 0.6}
+
+    t1 = TransientTicker()
+    r1 = fund_mod.fetch_company_fundamentals("ANET", {}, yf_ticker_obj=t1, rate_limit_s=0, info_rate_limit_s=0)
+    assert t1.calls == 2
+    assert sleeps == [0.5]
+    assert r1["sector"] == "Technology"
+    assert r1["_info_meta"] == {"ok": True, "source": "yfinance_info", "error": None}
+
+    # 2. 401 skips retries and falls back to SSR fetcher
+    sleeps.clear()
+
+    class BlockedTicker:
+        def __init__(self):
+            self.calls = 0
+
+        @property
+        def info(self):
+            self.calls += 1
+            raise RuntimeError("HTTP Error 401: Unauthorized Invalid Crumb")
+
+    t2 = BlockedTicker()
+    r2 = fund_mod.fetch_company_fundamentals(
+        "ANET",
+        {},
+        yf_ticker_obj=t2,
+        rate_limit_s=0,
+        info_rate_limit_s=0,
+        allow_ssr_fallback=True,
+        ssr_fetcher=lambda sym: ({"sector": "Tech", "marketCap": 6e10, "floatShares": 1e9, "heldPercentInstitutions": 0.7}, None),
+    )
+    assert t2.calls == 1
+    assert sleeps == []
+    assert r2["sector"] == "Tech"
+    assert r2["_info_meta"] == {"ok": True, "source": "yahoo_ssr", "error": None}
+
+    # 3. fast_info populates marketCap when .info fails and SSR is disabled
+    class FastInfoTicker:
+        fast_info = {"marketCap": 42_000_000_000}
+
+        @property
+        def info(self):
+            return {}
+
+    r3 = fund_mod.fetch_company_fundamentals(
+        "NVDA", {}, yf_ticker_obj=FastInfoTicker(), rate_limit_s=0, info_rate_limit_s=0, max_info_retries=0
+    )
+    assert r3["market_cap"] == 42_000_000_000.0
+    assert r3["_info_meta"]["ok"] is True
+    assert r3["_info_meta"]["source"] == "fast_info"
+
+    # 4. Complete outage reports structured error instead of silent swallow
+    class DeadTicker:
+        @property
+        def info(self):
+            raise TimeoutError("timed out")
+
+    r4 = fund_mod.fetch_company_fundamentals(
+        "BAD", {}, yf_ticker_obj=DeadTicker(), rate_limit_s=0, info_rate_limit_s=0, max_info_retries=0
+    )
+    assert r4["_info_meta"] == {"ok": False, "source": "none", "error": "TimeoutError"}
+
+

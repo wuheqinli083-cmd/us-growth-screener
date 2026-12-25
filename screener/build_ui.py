@@ -18,9 +18,157 @@ def _sanitize_json(obj: Any) -> Any:
     return obj
 
 
+def _trim_stock_for_ui(stock: dict[str, Any]) -> dict[str, Any]:
+    tt = stock.get("trend_template") or {}
+    rules = [
+        {
+            "label": r.get("label"),
+            "passed": bool(r.get("passed")),
+            "detail": r.get("detail"),
+        }
+        for r in (tt.get("rules") or [])
+    ]
+
+    breakdown = [
+        {
+            "label": item.get("label"),
+            "pts": item.get("pts"),
+            "max": item.get("max"),
+        }
+        for item in (stock.get("minervini_breakdown") or [])
+    ]
+
+    raw_letters = stock.get("oneil_letters") or {}
+    letters: dict[str, Any] = {}
+    for k in ("C", "A", "N", "S", "L", "I"):
+        if k not in raw_letters:
+            continue
+        item = raw_letters[k] or {}
+        trimmed: dict[str, Any] = {
+            "pts": item.get("pts"),
+            "max": item.get("max"),
+            "label": item.get("label"),
+        }
+        if k == "N" and "manual_check" in item:
+            trimmed["manual_check"] = item.get("manual_check")
+        elif k == "L" and "sector_delta" in item:
+            trimmed["sector_delta"] = item.get("sector_delta")
+        elif k == "I" and "value" in item:
+            trimmed["value"] = item.get("value")
+        letters[k] = trimmed
+
+    f = stock.get("fundamentals") or {}
+    quarters = [
+        {
+            "period_end": q.get("period_end"),
+            "source": q.get("source"),
+            "eps": q.get("eps"),
+            "eps_yoy_pct": q.get("eps_yoy_pct"),
+            "turnaround": bool(q.get("turnaround")),
+            "revenue": q.get("revenue"),
+            "revenue_yoy_pct": q.get("revenue_yoy_pct"),
+            "net_margin_pct": q.get("net_margin_pct"),
+        }
+        for q in (f.get("quarters") or [])
+    ]
+    annual_eps = [
+        {
+            "fy": a.get("fy"),
+            "eps": a.get("eps"),
+            "eps_yoy_pct": a.get("eps_yoy_pct"),
+        }
+        for a in (f.get("annual_eps") or [])
+    ]
+
+    return {
+        "ticker": stock.get("ticker"),
+        "name": stock.get("name"),
+        "exchange": stock.get("exchange"),
+        "sector": stock.get("sector"),
+        "close": stock.get("close"),
+        "daily_change_pct": stock.get("daily_change_pct"),
+        "rs_est": stock.get("rs_est"),
+        "minervini_score": stock.get("minervini_score"),
+        "oneil_score": stock.get("oneil_score"),
+        "badge": stock.get("badge"),
+        "code_33": bool(stock.get("code_33")),
+        "is_split": bool(stock.get("is_split")),
+        "split_reason": stock.get("split_reason"),
+        "earnings_warning_days": stock.get("earnings_warning_days"),
+        "is_new_today": bool(stock.get("is_new_today")),
+        "days_on_list": stock.get("days_on_list") or 0,
+        "trend_template": {
+            "passed_count": tt.get("passed_count"),
+            "rules": rules,
+        },
+        "minervini_breakdown": breakdown,
+        "oneil_letters": letters,
+        "fundamentals": {
+            "fundamental_source": f.get("fundamental_source"),
+            "as_of_period": f.get("as_of_period"),
+            "roe_pct": f.get("roe_pct"),
+            "annual_eps_3yr_cagr": f.get("annual_eps_3yr_cagr"),
+            "quarters": quarters,
+            "annual_eps": annual_eps,
+        },
+    }
+
+
+def _compute_info_coverage(clean_snapshot: dict[str, Any]) -> tuple[int, int, float]:
+    stats = clean_snapshot.get("universe_stats") or {}
+    if "info_attempted" in stats and stats.get("info_attempted") is not None:
+        attempted = int(stats.get("info_attempted") or 0)
+        succeeded = int(stats.get("info_succeeded") or 0)
+        cov = float(stats.get("info_coverage_pct")) if stats.get("info_coverage_pct") is not None else (
+            (succeeded / attempted * 100.0) if attempted > 0 else 100.0
+        )
+        return attempted, succeeded, cov
+
+    all_stocks = (clean_snapshot.get("main_list") or []) + (clean_snapshot.get("near_miss_watch") or [])
+    attempted = len(all_stocks)
+    if attempted == 0:
+        return 0, 0, 100.0
+    succeeded = 0
+    for s in all_stocks:
+        f = s.get("fundamentals") or {}
+        if (
+            s.get("sector") is not None
+            or f.get("market_cap") is not None
+            or f.get("float_shares") is not None
+            or f.get("inst_ownership_pct") is not None
+        ):
+            succeeded += 1
+    return attempted, succeeded, round((succeeded / attempted) * 100.0, 1)
+
+
+def _prepare_ui_snapshot(clean_snapshot: dict[str, Any]) -> dict[str, Any]:
+    market = clean_snapshot.get("market") or {}
+    spx = market.get("spx") or {}
+    ixic = market.get("ixic") or {}
+    breadth = market.get("breadth") or {}
+    return {
+        "generated_at_hkt": clean_snapshot.get("generated_at_hkt"),
+        "as_of_date": clean_snapshot.get("as_of_date"),
+        "universe_stats": clean_snapshot.get("universe_stats") or {},
+        "market": {
+            "oneil_status": market.get("oneil_status"),
+            "minervini_status": market.get("minervini_status"),
+            "is_split": bool(market.get("is_split")),
+            "split_reason": market.get("split_reason"),
+            "spx": {"dist_days": spx.get("dist_days")},
+            "ixic": {"dist_days": ixic.get("dist_days")},
+            "breadth": {"pct_stage2": breadth.get("pct_stage2")},
+        },
+        "main_list": [_trim_stock_for_ui(s) for s in (clean_snapshot.get("main_list") or [])],
+        "near_miss_watch": [_trim_stock_for_ui(s) for s in (clean_snapshot.get("near_miss_watch") or [])],
+        "disclaimer": clean_snapshot.get("disclaimer"),
+    }
+
+
 def render_html(snapshot: dict[str, Any]) -> str:
     clean_snapshot = _sanitize_json(snapshot)
-    safe_json = json.dumps(clean_snapshot, allow_nan=False).replace("</", "<\\/")
+    ui_snapshot = _prepare_ui_snapshot(clean_snapshot)
+    safe_json = json.dumps(ui_snapshot, separators=(",", ":"), allow_nan=False).replace("</", "<\\/")
     market = clean_snapshot.get("market") or {}
     spx = market.get("spx") or {}
     ixic = market.get("ixic") or {}
@@ -31,6 +179,20 @@ def render_html(snapshot: dict[str, Any]) -> str:
     disclaimer = escape(str(clean_snapshot.get("disclaimer") or "Screening tool only — not investment advice"))
     hkt_time = escape(str(clean_snapshot.get("generated_at_hkt") or clean_snapshot.get("as_of_date") or "—"))
 
+    info_attempted, info_succeeded, info_cov_pct = _compute_info_coverage(clean_snapshot)
+    degraded_banner = ""
+    if info_attempted > 0 and info_cov_pct < 50.0:
+        degraded_banner = (
+            '<div id="degradation-banner" class="degraded-banner" role="alert">'
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2" aria-hidden="true">'
+            '<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>'
+            '<path d="M12 9v4M12 17h.01"/></svg>'
+            f'<span><strong>Degraded metadata (.info {info_succeeded}/{info_attempted}, {info_cov_pct:.0f}%):</strong> '
+            "Institutional (I), Float (S), Sector, Market Cap, and Earnings warnings may be incomplete. "
+            "Scores remain on /100 without rescaling.</span>"
+            "</div>"
+        )
+
     empty_ssr = ""
     if not main_list:
         empty_ssr = (
@@ -40,12 +202,20 @@ def render_html(snapshot: dict[str, Any]) -> str:
             "</div>"
         )
 
+    favicon_uri = (
+        "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E"
+        "%3Crect width='32' height='32' rx='8' fill='%23020617'/%3E"
+        "%3Cpath d='M6 22l6-7 5 4 9-11' fill='none' stroke='%2322C55E' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E"
+        "%3C/svg%3E"
+    )
+
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#020617">
+<link rel="icon" type="image/svg+xml" href="{favicon_uri}">
 <title>US Growth Screener — Minervini SEPA + O'Neil CAN SLIM</title>
 <style>
 :root {{
@@ -82,12 +252,12 @@ html, body {{
   margin: 0 auto;
   padding: max(14px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }}
-button, select {{
+button, select, input {{
   font-family: inherit;
   color: inherit;
-  cursor: pointer;
 }}
-button:focus-visible, select:focus-visible, summary:focus-visible {{
+button, select {{ cursor: pointer; }}
+button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {{
   outline: 2px solid var(--minervini);
   outline-offset: 2px;
 }}
@@ -109,6 +279,33 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
   font-size: 12px;
   color: var(--muted);
 }}
+.icon-btn {{
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}}
+.degraded-banner {{
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  font-size: 12px;
+  color: #FDE68A;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}}
+.degraded-banner svg {{ flex-shrink: 0; margin-top: 2px; }}
 .market-card {{
   background: var(--card);
   border: 1px solid var(--border);
@@ -162,6 +359,17 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
   gap: 8px;
   margin-bottom: 12px;
 }}
+.search-input {{
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 16px;
+}}
+.search-input::placeholder {{ color: var(--muted); }}
 .pill-row {{
   display: flex;
   flex-wrap: wrap;
@@ -219,6 +427,16 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
   transition: border-color 150ms ease, background 150ms ease;
 }}
 .stock-card:active {{ background: var(--surface); }}
+.more-btn {{
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}}
 .card-top {{
   display: flex;
   justify-content: space-between;
@@ -377,6 +595,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }}
 .sheet-sec {{
   margin-top: 14px;
@@ -398,6 +617,18 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
   background: var(--surface);
   margin-bottom: 6px;
   font-size: 12px;
+}}
+.legend-item {{
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  margin-bottom: 8px;
+  font-size: 13px;
+}}
+.legend-item strong {{
+  color: var(--text);
+  display: block;
+  margin-bottom: 2px;
 }}
 .table-wrap {{
   width: 100%;
@@ -428,8 +659,10 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
       <h1 class="title">US GROWTH SCREENER</h1>
       <p class="subtitle mono">{hkt_time} &middot; {int(stats.get("scanned") or 0)} scanned &middot; {int(stats.get("passed_stage2") or 0)} Stage 2 &middot; {int(stats.get("failed_downloads") or 0)} failed</p>
     </div>
-    <span class="tag mono">RS (est.)</span>
+    <button id="legend-btn" class="icon-btn mono" type="button" aria-label="Open metrics legend">?</button>
   </header>
+
+  {degraded_banner}
 
   <section id="market-banner" class="market-card" aria-label="Market Status">
     <div class="market-head">
@@ -452,6 +685,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
   </section>
 
   <section class="controls" aria-label="Filter and sort">
+    <input id="ticker-search" class="search-input" type="search" placeholder="Search ticker or company..." aria-label="Search ticker or company" autocomplete="off">
     <div id="filter-pills" class="pill-row"></div>
     <div class="sort-row">
       <span id="result-count" class="subtitle mono"></span>
@@ -468,7 +702,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
 
   <details id="near-miss-box" class="near-box">
     <summary class="near-summary">
-      <span>Near-Miss Watch (7/8 rules &middot; {len(near_list)})</span>
+      <span id="near-summary-label">Near-Miss Watch (7/8 rules &middot; {len(near_list)})</span>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     </summary>
     <div id="near-list" class="near-list"></div>
@@ -492,6 +726,27 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
   </div>
 </div>
 
+<div id="legend-backdrop" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="legend-title">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div>
+        <h2 id="legend-title" class="title">Metrics Legend</h2>
+        <p class="subtitle">Definitions for badges, markers, and data notes</p>
+      </div>
+      <button id="legend-close" class="close-btn" type="button" aria-label="Close legend">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="sheet-sec">
+      <div class="legend-item"><strong class="mono">RS (est.)</strong><span>Estimated 1–99 relative strength percentile computed from weighted 3/6/9/12-month price returns across scanned liquid stocks.</span></div>
+      <div class="legend-item"><strong class="mono">(T)</strong><span>Turnaround quarter: prior-year EPS was negative and current quarter turned positive. Percentage uses |prior EPS| in the denominator.</span></div>
+      <div class="legend-item"><strong class="mono">Manual check</strong><span>Qualitative CAN SLIM &lsquo;N&rsquo; catalyst check (new product, leadership, or industry change) that requires human verification beyond price highs.</span></div>
+      <div class="legend-item"><strong class="mono">[UNVERIFIED — Phase 2]</strong><span>Sector relative strength delta is not computed in Phase 1; the L score reflects stock RS (est.) only without sector bonus points.</span></div>
+      <div class="legend-item"><strong class="mono">Inst. % (snapshot)</strong><span>Current institutional ownership snapshot (not multi-quarter change). Target zone is 20%–85%.</span></div>
+    </div>
+  </div>
+</div>
+
 <script id="screener-data" type="application/json">{safe_json}</script>
 <script>
 (function() {{
@@ -504,6 +759,8 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
   const CHECK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2.5" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
   const CROSS_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
   const SPLIT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>';
+
+  const BATCH_SIZE = 40;
 
   // Market Status styling
   const m = data.market || {{}};
@@ -526,6 +783,10 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
   const nearList = data.near_miss_watch || [];
   let activeFilter = "all";
   let activeSort = "dual";
+  let searchQuery = "";
+  let mainVisibleCount = BATCH_SIZE;
+  let nearVisibleCount = BATCH_SIZE;
+  let nearRenderedOnce = false;
 
   const FILTERS = [
     ["all", "All", (s) => true],
@@ -537,20 +798,21 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
     ["code33", "Code 33", (s) => !!s.code_33],
   ];
 
+  function matchesSearch(s) {{
+    if (!searchQuery) return true;
+    const t = String(s.ticker || "").toLowerCase();
+    const n = String(s.name || "").toLowerCase();
+    return t.includes(searchQuery) || n.includes(searchQuery);
+  }}
+
   function renderFilters() {{
     const host = document.getElementById("filter-pills");
+    const searchedMain = mainList.filter(matchesSearch);
     host.innerHTML = FILTERS.map(([key, label, pred]) => {{
-      const count = mainList.filter(pred).length;
+      const count = searchedMain.filter(pred).length;
       const cls = key === activeFilter ? "pill active" : "pill";
       return '<button type="button" class="' + cls + '" data-filter="' + key + '">' + esc(label) + ' <span class="mono">' + count + '</span></button>';
     }}).join("");
-    host.querySelectorAll("button").forEach((btn) => {{
-      btn.addEventListener("click", () => {{
-        activeFilter = btn.getAttribute("data-filter");
-        renderFilters();
-        renderCards();
-      }});
-    }});
   }}
 
   function badgeClass(b) {{
@@ -571,8 +833,10 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
     const splitTag = s.is_split ? '<span class="tag tag-split">' + SPLIT_SVG + ' SPLIT</span>' : "";
     const earnTag = s.earnings_warning_days != null
       ? '<span class="tag tag-earn">Earnings in ' + esc(s.earnings_warning_days) + 'd</span>' : "";
-    const missHtml = isNear && s.trend_template && s.trend_template.failed_rules && s.trend_template.failed_rules.length
-      ? '<div class="split-note">Missed: ' + esc(s.trend_template.failed_rules[0]) + '</div>' : "";
+    const missedRule = isNear && s.trend_template && Array.isArray(s.trend_template.rules)
+      ? s.trend_template.rules.find((r) => !r.passed) : null;
+    const missHtml = missedRule
+      ? '<div class="split-note">Missed: ' + esc(missedRule.label) + ' (' + esc(missedRule.detail) + ')</div>' : "";
     const splitNote = !isNear && s.is_split && s.split_reason
       ? '<div class="split-note">' + esc(s.split_reason) + '</div>' : "";
 
@@ -597,43 +861,112 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
     '</button>';
   }}
 
-  function renderCards() {{
-    const pred = (FILTERS.find((f) => f[0] === activeFilter) || FILTERS[0])[2];
-    const filtered = mainList.map((item, origIdx) => ({{item, origIdx}})).filter((x) => pred(x.item));
-    filtered.sort((a, b) => {{
+  function sortItems(items) {{
+    items.sort((a, b) => {{
       const x = a.item, y = b.item;
       if (activeSort === "minervini") return (y.minervini_score || 0) - (x.minervini_score || 0);
       if (activeSort === "oneil") return (y.oneil_score || 0) - (x.oneil_score || 0);
       if (activeSort === "rs") return (y.rs_est || 0) - (x.rs_est || 0);
       return Math.max(y.minervini_score || 0, y.oneil_score || 0) - Math.max(x.minervini_score || 0, x.oneil_score || 0);
     }});
+    return items;
+  }}
+
+  function renderMainCards() {{
+    const pred = (FILTERS.find((f) => f[0] === activeFilter) || FILTERS[0])[2];
+    const filtered = sortItems(
+      mainList.map((item, origIdx) => ({{item, origIdx}})).filter((x) => matchesSearch(x.item) && pred(x.item))
+    );
+    const visible = filtered.slice(0, mainVisibleCount);
+    const remaining = filtered.length - visible.length;
 
     document.getElementById("result-count").textContent = filtered.length + " shown";
     const mainEl = document.getElementById("main-list");
     if (!mainList.length) {{
       mainEl.innerHTML = '<div class="empty-card"><strong>No stocks pass all 8 Trend Template rules today.</strong><p>Check the Near-Miss Watch below or review Market Status before taking action.</p></div>';
     }} else if (!filtered.length) {{
-      mainEl.innerHTML = '<div class="empty-card"><strong>No stocks match this filter.</strong><p>Try switching back to All.</p></div>';
+      mainEl.innerHTML = '<div class="empty-card"><strong>No stocks match this filter.</strong><p>Try clearing search or switching back to All.</p></div>';
     }} else {{
-      mainEl.innerHTML = filtered.map((x) => cardHtml(x.item, x.origIdx, false)).join("");
+      const moreHtml = remaining > 0
+        ? '<button id="main-more-btn" type="button" class="more-btn">Show more (' + remaining + ' remaining)</button>'
+        : "";
+      mainEl.innerHTML = visible.map((x) => cardHtml(x.item, x.origIdx, false)).join("") + moreHtml;
     }}
-
-    const nearEl = document.getElementById("near-list");
-    nearEl.innerHTML = nearList.length
-      ? nearList.map((s, idx) => cardHtml(s, idx, true)).join("")
-      : '<div class="meta" style="padding:8px 0">No 7/8 near-miss stocks today.</div>';
-
-    document.querySelectorAll(".stock-card").forEach((btn) => {{
-      btn.addEventListener("click", () => {{
-        const listName = btn.getAttribute("data-list");
-        const idx = Number(btn.getAttribute("data-idx"));
-        const stock = listName === "near" ? nearList[idx] : mainList[idx];
-        if (stock) openSheet(stock);
-      }});
-    }});
   }}
 
+  function renderNearCards() {{
+    const filteredNear = nearList
+      .map((item, origIdx) => ({{item, origIdx}}))
+      .filter((x) => matchesSearch(x.item));
+    document.getElementById("near-summary-label").textContent = "Near-Miss Watch (7/8 rules · " + filteredNear.length + ")";
+    const nearBox = document.getElementById("near-miss-box");
+    const nearEl = document.getElementById("near-list");
+    if (!nearBox.open && !nearRenderedOnce) {{
+      return;
+    }}
+    nearRenderedOnce = true;
+    if (!filteredNear.length) {{
+      nearEl.innerHTML = '<div class="meta" style="padding:8px 0">No 7/8 near-miss stocks match.</div>';
+      return;
+    }}
+    const visible = filteredNear.slice(0, nearVisibleCount);
+    const remaining = filteredNear.length - visible.length;
+    const moreHtml = remaining > 0
+      ? '<button id="near-more-btn" type="button" class="more-btn">Show more (' + remaining + ' remaining)</button>'
+      : "";
+    nearEl.innerHTML = visible.map((x) => cardHtml(x.item, x.origIdx, true)).join("") + moreHtml;
+  }}
+
+  const mainListEl = document.getElementById("main-list");
+  const nearListEl = document.getElementById("near-list");
+  const nearBoxEl = document.getElementById("near-miss-box");
+  const filterPillsEl = document.getElementById("filter-pills");
+
+  filterPillsEl.addEventListener("click", (e) => {{
+    const btn = e.target.closest("button[data-filter]");
+    if (!btn) return;
+    activeFilter = btn.getAttribute("data-filter");
+    mainVisibleCount = BATCH_SIZE;
+    renderFilters();
+    renderMainCards();
+  }});
+
+  mainListEl.addEventListener("click", (e) => {{
+    if (e.target.closest("#main-more-btn")) {{
+      mainVisibleCount += BATCH_SIZE;
+      renderMainCards();
+      return;
+    }}
+    const card = e.target.closest(".stock-card");
+    if (!card) return;
+    const stock = mainList[Number(card.getAttribute("data-idx"))];
+    if (stock) openSheet(stock);
+  }});
+
+  nearListEl.addEventListener("click", (e) => {{
+    if (e.target.closest("#near-more-btn")) {{
+      nearVisibleCount += BATCH_SIZE;
+      renderNearCards();
+      return;
+    }}
+    const card = e.target.closest(".stock-card");
+    if (!card) return;
+    const stock = nearList[Number(card.getAttribute("data-idx"))];
+    if (stock) openSheet(stock);
+  }});
+
+  nearBoxEl.addEventListener("toggle", () => {{
+    if (nearBoxEl.open) renderNearCards();
+  }});
+
   const backdrop = document.getElementById("detail-backdrop");
+  const legendBackdrop = document.getElementById("legend-backdrop");
+
+  function syncBodyScroll() {{
+    const anyOpen = backdrop.classList.contains("open") || legendBackdrop.classList.contains("open");
+    document.body.style.overflow = anyOpen ? "hidden" : "";
+  }}
+
   function openSheet(s) {{
     document.getElementById("sheet-title").textContent = s.ticker + " · $" + Number(s.close || 0).toFixed(2);
     const f = s.fundamentals || {{}};
@@ -642,6 +975,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
     const ttRules = (s.trend_template && s.trend_template.rules) || [];
     const ttHtml = ttRules.map((r) =>
       '<div class="check-item"><span>' + (r.passed ? CHECK_SVG : CROSS_SVG) + ' ' + esc(r.label) + '</span><span class="mono">' + esc(r.detail) + '</span></div>'
+    ).join("");
+
+    const minBreakdown = s.minervini_breakdown || [];
+    const minHtml = minBreakdown.map((b) =>
+      '<div class="check-item"><span>' + esc(b.label) + '</span><span class="mono">' + esc(b.pts) + '/' + esc(b.max) + '</span></div>'
     ).join("");
 
     const letters = s.oneil_letters || {{}};
@@ -670,25 +1008,75 @@ button:focus-visible, select:focus-visible, summary:focus-visible {{
       ? '<div class="table-wrap"><table class="q-table"><thead><tr><th>Period</th><th>EPS</th><th>EPS YoY</th><th>Sales</th><th>Sales YoY</th><th>Margin</th></tr></thead><tbody>' + qRows + '</tbody></table></div>'
       : '<div class="meta">No quarterly fundamental rows ([UNVERIFIED]).</div>';
 
+    const annualRows = (f.annual_eps || []).map((a) =>
+      '<tr>' +
+        '<td class="mono">' + esc(a.fy) + '</td>' +
+        '<td class="mono">' + (a.eps != null ? Number(a.eps).toFixed(2) : "—") + '</td>' +
+        '<td class="mono">' + fmtNum(a.eps_yoy_pct, "%") + '</td>' +
+      '</tr>'
+    ).join("");
+    const cagrLabel = f.annual_eps_3yr_cagr != null ? " (3-Yr CAGR " + fmtNum(f.annual_eps_3yr_cagr, "%") + ")" : "";
+    const annualSection = annualRows
+      ? '<div class="sheet-sec"><h3>Annual EPS' + esc(cagrLabel) + '</h3><div class="table-wrap"><table class="q-table"><thead><tr><th>FY</th><th>EPS</th><th>EPS YoY</th></tr></thead><tbody>' + annualRows + '</tbody></table></div></div>'
+      : "";
+
+    const minSection = minHtml
+      ? '<div class="sheet-sec"><h3>Minervini SEPA (' + esc(s.minervini_score) + '/100)</h3>' + minHtml + '</div>'
+      : "";
+
     document.getElementById("sheet-body").innerHTML =
       '<div class="sheet-sec"><h3>Trend Template (' + esc((s.trend_template || {{}}).passed_count) + '/8)</h3>' + ttHtml + '</div>' +
-      '<div class="sheet-sec"><h3>O\\'Neil CAN SLIM (' + esc(s.oneil_score) + '/100) · Minervini (' + esc(s.minervini_score) + '/100)</h3>' + canslimHtml + '</div>' +
-      '<div class="sheet-sec"><h3>Quarterly Fundamentals</h3>' + qTable + '</div>';
+      minSection +
+      '<div class="sheet-sec"><h3>O\\'Neil CAN SLIM (' + esc(s.oneil_score) + '/100)</h3>' + canslimHtml + '</div>' +
+      '<div class="sheet-sec"><h3>Quarterly Fundamentals</h3>' + qTable + '</div>' +
+      annualSection;
 
     backdrop.classList.add("open");
+    syncBodyScroll();
   }}
 
-  function closeSheet() {{ backdrop.classList.remove("open"); }}
+  function closeSheet() {{
+    backdrop.classList.remove("open");
+    syncBodyScroll();
+  }}
+
+  function openLegend() {{
+    legendBackdrop.classList.add("open");
+    syncBodyScroll();
+  }}
+
+  function closeLegend() {{
+    legendBackdrop.classList.remove("open");
+    syncBodyScroll();
+  }}
+
   document.getElementById("sheet-close").addEventListener("click", closeSheet);
   backdrop.addEventListener("click", (e) => {{ if (e.target === backdrop) closeSheet(); }});
-  document.addEventListener("keydown", (e) => {{ if (e.key === "Escape") closeSheet(); }});
+  document.getElementById("legend-btn").addEventListener("click", openLegend);
+  document.getElementById("legend-close").addEventListener("click", closeLegend);
+  legendBackdrop.addEventListener("click", (e) => {{ if (e.target === legendBackdrop) closeLegend(); }});
+  document.addEventListener("keydown", (e) => {{
+    if (e.key === "Escape") {{
+      closeSheet();
+      closeLegend();
+    }}
+  }});
   document.getElementById("sort-select").addEventListener("change", (e) => {{
     activeSort = e.target.value;
-    renderCards();
+    mainVisibleCount = BATCH_SIZE;
+    renderMainCards();
+  }});
+  document.getElementById("ticker-search").addEventListener("input", (e) => {{
+    searchQuery = String(e.target.value || "").trim().toLowerCase();
+    mainVisibleCount = BATCH_SIZE;
+    nearVisibleCount = BATCH_SIZE;
+    renderFilters();
+    renderMainCards();
+    renderNearCards();
   }});
 
   renderFilters();
-  renderCards();
+  renderMainCards();
 }})();
 </script>
 </body>

@@ -502,7 +502,7 @@ Expected: FAIL with `ModuleNotFoundError`
 
 - [ ] **Step 3: Implement `screener/fundamentals.py`**
 
-- Use SEC-compliant `User-Agent` (`USGrowthScreener/1.0 (personal-research@github.com)`) and polite `0.13s` delay between EDGAR calls.
+- Use SEC-compliant `User-Agent` (`USGrowthScreener/1.0 (personal-research@example.org)`) and polite `0.13s` delay between EDGAR calls.
 - Implement tag fallback priority lists:
   - EPS: `["EarningsPerShareDiluted", "EarningsPerShareBasic"]`
   - Revenue: `["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet", "RevenueFromContractWithCustomerIncludingAssessedTax"]`
