@@ -243,4 +243,78 @@ def test_none_up_down_volume_ratio_awards_zero_points():
     assert o_none["letters"]["S"]["up_down"] is None
 
 
+def test_split_requires_qualifying_score_and_accurate_labels():
+    fund_weak = {
+        "annual_eps_consistent_3yr": False,
+        "roe_pct": 8.0,
+        "inst_ownership_pct": 12.0,
+        "days_to_earnings": None,
+    }
+    fund_strong = {
+        "annual_eps_consistent_3yr": True,
+        "roe_pct": 25.0,
+        "inst_ownership_pct": 60.0,
+        "days_to_earnings": None,
+    }
 
+    # Low-scoring divergences must NOT be flagged SPLIT (even with Code 33 or high A/low C)
+    for m_s, o_s, c33, a_p, c_p, f in [
+        (33, 17, False, 5, 5, fund_weak),
+        (72, 54, True, 8, 18, fund_weak),
+        (54, 72, False, 22, 10, fund_strong),
+        (74, 59, True, 5, 20, fund_weak),
+    ]:
+        rec = classify_stock_recommendation(
+            {"score": m_s, "code_33": c33},
+            {"score": o_s, "letters": {"A": {"pts": a_p}, "C": {"pts": c_p}}},
+            f,
+        )
+        assert rec["badge"] == "Stage 2 Only"
+        assert rec["is_split"] is False
+        assert rec["split_reason"] is None
+
+    # Qualifying score with < 15 pt gap must NOT be flagged SPLIT even with Code 33
+    rec_close = classify_stock_recommendation(
+        {"score": 82, "code_33": True},
+        {"score": 70, "letters": {"A": {"pts": 5}, "C": {"pts": 20}}},
+        fund_weak,
+    )
+    assert rec_close["badge"] == "Minervini Pick"
+    assert rec_close["is_split"] is False
+    assert rec_close["split_reason"] is None
+
+    # Genuine Minervini Pick divergence
+    rec_min = classify_stock_recommendation(
+        {"score": 82, "code_33": False},
+        {"score": 60, "letters": {"A": {"pts": 8}, "C": {"pts": 18}}},
+        fund_weak,
+    )
+    assert rec_min["badge"] == "Minervini Pick"
+    assert rec_min["is_split"] is True
+    assert "(Minervini ✓)" in rec_min["split_reason"]
+    assert "(O'Neil ✗)" in rec_min["split_reason"]
+    assert "(O'Neil ✓)" not in rec_min["split_reason"]
+
+    # Genuine O'Neil Pick divergence
+    rec_oneil = classify_stock_recommendation(
+        {"score": 60, "code_33": False},
+        {"score": 82, "letters": {"A": {"pts": 23}, "C": {"pts": 16}}},
+        fund_strong,
+    )
+    assert rec_oneil["badge"] == "O'Neil Pick"
+    assert rec_oneil["is_split"] is True
+    assert "(O'Neil ✓)" in rec_oneil["split_reason"]
+    assert "(Minervini ✗)" in rec_oneil["split_reason"]
+    assert "(Minervini ✓)" not in rec_oneil["split_reason"]
+
+    # Divergent Both Recommend uses numeric score for trailing qualifying side
+    rec_both_div = classify_stock_recommendation(
+        {"score": 95, "code_33": True},
+        {"score": 78, "letters": {"A": {"pts": 12}, "C": {"pts": 22}}},
+        fund_weak,
+    )
+    assert rec_both_div["badge"] == "Both Recommend"
+    assert rec_both_div["is_split"] is True
+    assert "(Minervini ✓)" in rec_both_div["split_reason"]
+    assert "(O'Neil 78)" in rec_both_div["split_reason"]
+    assert "(O'Neil ✗)" not in rec_both_div["split_reason"]

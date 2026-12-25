@@ -333,10 +333,6 @@ def extract_sec_fundamentals(companyfacts: dict[str, Any]) -> dict[str, Any]:
     annual_3yr_cagr: float | None = None
     if len(annual_eps) >= 4 and annual_eps[0]["eps"] > 0 and annual_eps[3]["eps"] > 0:
         annual_3yr_cagr = round((((annual_eps[0]["eps"] / annual_eps[3]["eps"]) ** (1.0 / 3.0)) - 1.0) * 100.0, 2)
-    elif len(annual_eps) >= 3 and annual_eps[0]["eps"] > 0 and annual_eps[2]["eps"] > 0:
-        annual_3yr_cagr = round((((annual_eps[0]["eps"] / annual_eps[2]["eps"]) ** 0.5) - 1.0) * 100.0, 2)
-    elif annual_yoy_vals:
-        annual_3yr_cagr = round(sum(annual_yoy_vals) / len(annual_yoy_vals), 2)
 
     # ROE
     roe_pct: float | None = None
@@ -355,7 +351,13 @@ def extract_sec_fundamentals(companyfacts: dict[str, Any]) -> dict[str, Any]:
 
     latest_q_eps = next((q["eps_yoy_pct"] for q in quarters if q["eps_yoy_pct"] is not None), None)
     latest_q_sales = next((q["revenue_yoy_pct"] for q in quarters if q["revenue_yoy_pct"] is not None), None)
-    as_of_period = quarters[0]["period_end"] if quarters else (annual_eps[0]["period_end"] if annual_eps else None)
+    latest_ni_fy_end = sorted(ni_fy.keys(), reverse=True)[0] if (roe_pct is not None and ni_fy) else None
+    as_of_period = (
+        quarters[0]["period_end"]
+        if quarters
+        else (annual_eps[0]["period_end"] if annual_eps else latest_ni_fy_end)
+    )
+    has_sec_statements = bool(quarters or annual_eps or roe_pct is not None)
 
     return {
         "quarters": quarters[:8],
@@ -370,7 +372,7 @@ def extract_sec_fundamentals(companyfacts: dict[str, Any]) -> dict[str, Any]:
         "annual_eps_consistent_3yr": annual_consistent,
         "roe_pct": roe_pct,
         "shares_outstanding": shares_outstanding,
-        "fundamental_source": "SEC EDGAR",
+        "fundamental_source": "SEC EDGAR" if has_sec_statements else "[UNVERIFIED]",
         "as_of_period": as_of_period,
     }
 
@@ -591,8 +593,15 @@ def merge_yfinance_supplement(
     yf_quarterly: Any | None = None,
     close_price: float | None = None,
 ) -> dict[str, Any]:
-    has_sec = sec_data is not None
-    base = dict(sec_data) if has_sec else {
+    has_sec_fundamentals = bool(
+        sec_data
+        and (
+            sec_data.get("quarters")
+            or sec_data.get("annual_eps")
+            or sec_data.get("roe_pct") is not None
+        )
+    )
+    base = dict(sec_data) if has_sec_fundamentals else {
         "quarters": [],
         "annual_eps": [],
         "code_33": False,
@@ -605,15 +614,14 @@ def merge_yfinance_supplement(
         "annual_eps_consistent_3yr": False,
         "roe_pct": None,
         "shares_outstanding": None,
-        "fundamental_source": "Yahoo Finance" if yf_info else "[UNVERIFIED]",
+        "fundamental_source": "[UNVERIFIED]",
         "as_of_period": None,
     }
 
-    if not base["quarters"] and yf_quarterly is not None:
+    if not base.get("quarters") and yf_quarterly is not None:
         base["quarters"] = _extract_yf_quarterly_fallback(yf_quarterly)
-        if base["quarters"] and not has_sec:
+        if base["quarters"] and not has_sec_fundamentals:
             qs = base["quarters"]
-            base["fundamental_source"] = "Yahoo Finance"
             base["as_of_period"] = qs[0]["period_end"]
             base["latest_q_eps_yoy"] = next((q["eps_yoy_pct"] for q in qs if q["eps_yoy_pct"] is not None), None)
             base["latest_q_sales_yoy"] = next((q["revenue_yoy_pct"] for q in qs if q["revenue_yoy_pct"] is not None), None)
@@ -628,8 +636,8 @@ def merge_yfinance_supplement(
             base["margin_expanding_3q"] = margin_exp
             base["code_33"] = bool(eps_accel and sales_accel and margin_exp)
 
-    # Backfill growth/ROE from Yahoo ONLY when SEC EDGAR data was unavailable (ADR / missing CIK)
-    if not has_sec:
+    # Backfill growth/ROE from Yahoo ONLY when SEC EDGAR financial statements were unavailable (ADR / 20-F / missing CIK)
+    if not has_sec_fundamentals:
         yf_eps = _safe_float(yf_info.get("earningsQuarterlyGrowth"))
         yf_rev = _safe_float(yf_info.get("revenueGrowth"))
         yf_roe = _safe_float(yf_info.get("returnOnEquity"))
@@ -639,9 +647,16 @@ def merge_yfinance_supplement(
             base["latest_q_sales_yoy"] = round(yf_rev * 100.0, 2)
         if base.get("roe_pct") is None and yf_roe is not None:
             base["roe_pct"] = round(yf_roe * 100.0, 2)
+        has_yf_statements = bool(
+            base.get("quarters")
+            or base.get("latest_q_eps_yoy") is not None
+            or base.get("latest_q_sales_yoy") is not None
+            or base.get("roe_pct") is not None
+        )
+        base["fundamental_source"] = "Yahoo Finance" if has_yf_statements else "[UNVERIFIED]"
 
     market_cap = _safe_float(yf_info.get("marketCap"))
-    shares_out = _safe_float(sec_data.get("shares_outstanding")) if has_sec else None
+    shares_out = _safe_float(sec_data.get("shares_outstanding")) if sec_data else None
     if market_cap is None and shares_out is not None and shares_out > 0 and close_price is not None and close_price > 0:
         market_cap = round(shares_out * float(close_price), 2)
 

@@ -219,6 +219,7 @@ def render_html(snapshot: dict[str, Any]) -> str:
 <title>US Growth Screener — Minervini SEPA + O'Neil CAN SLIM</title>
 <style>
 :root {{
+  color-scheme: dark;
   --bg: #020617;
   --card: #0E1223;
   --surface: #1A1E2F;
@@ -645,7 +646,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
   border-bottom: 1px solid var(--border);
   text-align: right;
 }}
-.q-table th:first-child, .q-table td:first-child {{ text-align: left; }}
+.q-table th:first-child, .q-table td:first-child {{ text-align: left; white-space: nowrap; }}
 .q-table th {{ color: var(--muted); font-weight: 600; }}
 @media (prefers-reduced-motion: reduce) {{
   * {{ transition: none !important; }}

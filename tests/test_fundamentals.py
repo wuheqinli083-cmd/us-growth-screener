@@ -452,3 +452,133 @@ def test_fetch_company_fundamentals_resilience_and_fallbacks(monkeypatch):
     assert r4["_info_meta"] == {"ok": False, "source": "none", "error": "TimeoutError"}
 
 
+def test_empty_sec_ifrs_falls_back_to_yahoo_and_preserves_shares():
+    import pandas as pd
+
+    dates = pd.to_datetime([
+        "2026-09-30", "2026-06-30", "2026-03-31", "2025-12-31",
+        "2025-09-30", "2025-06-30", "2025-03-31",
+    ])
+    df = pd.DataFrame(
+        {
+            dates[0]: [140.0, 28.0, 1.40],   # rev +40%, eps +40%, margin 20%
+            dates[1]: [125.0, 20.0, 1.25],   # rev +25%, eps +25%, margin 16%
+            dates[2]: [110.0, 13.2, 1.10],   # rev +10%, eps +10%, margin 12%
+            dates[3]: [105.0, 10.5, 0.95],
+            dates[4]: [100.0, 8.0, 1.00],
+            dates[5]: [100.0, 8.0, 1.00],
+            dates[6]: [100.0, 8.0, 1.00],
+        },
+        index=["Total Revenue", "Net Income", "Diluted EPS"],
+    )
+
+    # 1. Extracted empty 20-F/IFRS companyfacts -> [UNVERIFIED] before merge, Yahoo Finance after merge
+    empty_sec = extract_sec_fundamentals({"facts": {"ifrs-full": {}, "us-gaap": {}}})
+    assert empty_sec["fundamental_source"] == "[UNVERIFIED]"
+    assert empty_sec["as_of_period"] is None
+
+    merged_ifrs = merge_yfinance_supplement(
+        empty_sec,
+        {"sector": "Healthcare", "marketCap": 2e10, "returnOnEquity": 0.22},
+        yf_quarterly=df,
+    )
+    assert merged_ifrs["fundamental_source"] == "Yahoo Finance"
+    assert merged_ifrs["as_of_period"] == "2026-09-30"
+    assert merged_ifrs["latest_q_eps_yoy"] == 40.0
+    assert merged_ifrs["latest_q_sales_yoy"] == 40.0
+    assert merged_ifrs["code_33"] is True
+    assert merged_ifrs["roe_pct"] == 22.0
+
+    # 2. Literal empty dict sec_data + Yahoo quarterly/info data
+    merged_dict = merge_yfinance_supplement(
+        {},
+        {"sector": "Industrials", "returnOnEquity": 0.19},
+        yf_quarterly=df,
+    )
+    assert merged_dict["fundamental_source"] == "Yahoo Finance"
+    assert merged_dict["as_of_period"] == "2026-09-30"
+    assert merged_dict["latest_q_eps_yoy"] == 40.0
+    assert merged_dict["latest_q_sales_yoy"] == 40.0
+    assert merged_dict["roe_pct"] == 19.0
+
+    # 3. Empty statements with shares_outstanding preserved for market_cap fallback
+    merged_shares = merge_yfinance_supplement(
+        {"shares_outstanding": 500_000_000},
+        {"returnOnEquity": 0.18},
+        yf_quarterly=None,
+        close_price=20.0,
+    )
+    assert merged_shares["shares_outstanding"] == 500_000_000.0
+    assert merged_shares["market_cap"] == 10_000_000_000.0
+    assert merged_shares["roe_pct"] == 18.0
+    assert merged_shares["fundamental_source"] == "Yahoo Finance"
+
+    # 4. Metadata-only yf_info and no statements -> [UNVERIFIED] while preserving shares/market_cap fallback
+    merged_unverified = merge_yfinance_supplement(
+        {"shares_outstanding": 500_000_000},
+        {"sector": "Industrials"},
+        yf_quarterly=None,
+        close_price=20.0,
+    )
+    assert merged_unverified["market_cap"] == 10_000_000_000.0
+    assert merged_unverified["fundamental_source"] == "[UNVERIFIED]"
+    assert merged_unverified["as_of_period"] is None
+
+
+def test_annual_eps_3yr_cagr_requires_four_rows_and_positive_endpoints():
+    def _make_annual(rows):
+        return {
+            "facts": {
+                "us-gaap": {
+                    "EarningsPerShareDiluted": {
+                        "units": {
+                            "USD/shares": [
+                                _fact(f"{fy}-01-01", f"{fy}-12-31", val, form="10-K", fy=fy)
+                                for fy, val in rows
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+
+    # 2-row annual EPS -> None
+    out2 = extract_sec_fundamentals(_make_annual([(2024, 1.00), (2025, 1.50)]))
+    assert len(out2["annual_eps"]) == 2
+    assert out2["annual_eps_3yr_cagr"] is None
+
+    # 3-row annual EPS -> None
+    out3 = extract_sec_fundamentals(_make_annual([(2023, 1.00), (2024, 1.25), (2025, 1.5625)]))
+    assert len(out3["annual_eps"]) == 3
+    assert out3["annual_eps_3yr_cagr"] is None
+
+    # 4-row annual EPS with positive endpoints -> true 3-year CAGR
+    out4 = extract_sec_fundamentals(_make_annual([(2022, 1.00), (2023, 1.20), (2024, 1.44), (2025, 1.728)]))
+    assert len(out4["annual_eps"]) == 4
+    assert out4["annual_eps_3yr_cagr"] == 20.0
+
+    # 4-row annual EPS with non-positive start or end -> None
+    out4_neg_start = extract_sec_fundamentals(_make_annual([(2022, -0.50), (2023, 0.50), (2024, 1.00), (2025, 1.50)]))
+    assert len(out4_neg_start["annual_eps"]) == 4
+    assert out4_neg_start["annual_eps_3yr_cagr"] is None
+
+    out4_neg_end = extract_sec_fundamentals(_make_annual([(2022, 1.00), (2023, 0.50), (2024, 0.10), (2025, -0.50)]))
+    assert len(out4_neg_end["annual_eps"]) == 4
+    assert out4_neg_end["annual_eps_3yr_cagr"] is None
+
+
+def test_sec_roe_only_sets_as_of_period_from_ni_fy():
+    facts = {
+        "facts": {
+            "us-gaap": {
+                "NetIncomeLoss": {"units": {"USD": [_fact("2025-01-01", "2025-12-31", 50.0, "10-K")]}},
+                "StockholdersEquity": {"units": {"USD": [{"end": "2025-12-31", "val": 250.0, "form": "10-K"}]}},
+            }
+        }
+    }
+    out = extract_sec_fundamentals(facts)
+    assert out["roe_pct"] == 20.0
+    assert out["fundamental_source"] == "SEC EDGAR"
+    assert out["as_of_period"] == "2025-12-31"
+
+

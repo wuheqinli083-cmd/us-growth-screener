@@ -246,6 +246,5 @@ def test_degradation_banner_and_mobile_ux_features():
     assert "BATCH_SIZE = 40" in html_ok
     assert "Show more (" in html_ok
     assert 'document.body.style.overflow = anyOpen ? "hidden" : ""' in html_ok
-
-
-
+    assert "color-scheme: dark;" in html_ok
+    assert ".q-table th:first-child, .q-table td:first-child { text-align: left; white-space: nowrap; }" in html_ok

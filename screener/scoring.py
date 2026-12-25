@@ -199,27 +199,37 @@ def classify_stock_recommendation(
     else:
         badge = "Stage 2 Only"
 
-    a_pts = oneil["letters"]["A"]["pts"]
-    c_pts = oneil["letters"]["C"]["pts"]
     code_33 = bool(minervini.get("code_33"))
 
     is_split = False
     split_reason: str | None = None
-    if diff >= 15 or (code_33 and a_pts < 12):
+    if abs(diff) >= 15 and (m_score >= 75 or o_score >= 75):
         is_split = True
-        gaps = []
-        if not fund.get("annual_eps_consistent_3yr"):
-            gaps.append("3-yr annual EPS")
-        if fund.get("roe_pct") is None or fund["roe_pct"] < 17.0:
-            gaps.append("ROE >= 17%")
-        if fund.get("inst_ownership_pct") is not None and fund["inst_ownership_pct"] < 20.0:
-            gaps.append("Inst. < 20%")
-        gap_txt = " & ".join(gaps) if gaps else "CAN SLIM A/I"
-        lead = "Code 33 quarterly surge" if code_33 else "Strong SEPA trend & recent Q"
-        split_reason = f"{lead} (Minervini ✓), misses {gap_txt} (O'Neil ✗)."
-    elif -diff >= 15 or (a_pts >= 20 and c_pts < 15 and m_score < 70):
-        is_split = True
-        split_reason = "Strong 3-yr EPS & ROE compounder (O'Neil ✓), lacks tight contraction or Code 33 surge (Minervini ✗)."
+        if diff >= 15:
+            gaps = []
+            if not fund.get("annual_eps_consistent_3yr"):
+                gaps.append("3-yr annual EPS")
+            if fund.get("roe_pct") is None or fund["roe_pct"] < 17.0:
+                gaps.append("ROE >= 17%")
+            if fund.get("inst_ownership_pct") is not None and fund["inst_ownership_pct"] < 20.0:
+                gaps.append("Inst. < 20%")
+            gap_txt = " & ".join(gaps) if gaps else "CAN SLIM A/I"
+            lead = "Code 33 quarterly surge" if code_33 else "Strong SEPA trend & recent Q"
+            m_tag = "Minervini ✓" if m_score >= 75 else f"Minervini {m_score}"
+            o_clause = (
+                f"trails on {gap_txt} (O'Neil {o_score})"
+                if o_score >= 75
+                else f"misses {gap_txt} (O'Neil ✗)"
+            )
+            split_reason = f"{lead} ({m_tag}), {o_clause}."
+        else:
+            o_tag = "O'Neil ✓" if o_score >= 75 else f"O'Neil {o_score}"
+            m_clause = (
+                f"lower SEPA tightness/Code 33 (Minervini {m_score})"
+                if m_score >= 75
+                else "lacks tight contraction or Code 33 surge (Minervini ✗)"
+            )
+            split_reason = f"Strong 3-yr EPS & ROE compounder ({o_tag}), {m_clause}."
 
     dte = fund.get("days_to_earnings")
     earnings_warning_days = int(dte) if dte is not None and 0 <= int(dte) <= 14 else None
