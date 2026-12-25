@@ -10,11 +10,6 @@
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
-    "ABSI": {
-      "days_on_list": 1,
-      "first_seen": "2026-12-14",
-      "is_new_today": false
-    },
     "ACHC": {
       "days_on_list": 8,
       "first_seen": "2026-12-14",
@@ -97,11 +92,6 @@
     },
     "ARQT": {
       "days_on_list": 8,
-      "first_seen": "2026-12-14",
-      "is_new_today": false
-    },
-    "ARX": {
-      "days_on_list": 5,
       "first_seen": "2026-12-14",
       "is_new_today": false
     },
